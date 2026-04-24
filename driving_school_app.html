@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>教習生管理</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&family=Noto+Sans+JP:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://www.gstatic.com/firebasejs/10.10.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.10.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.10.0/firebase-storage-compat.js"></script>
+<style>
+:root{--navy:#2c1a0e;--navy2:#3d2414;--gold:#d4a843;--ice:#e8f2fc;--mint:#e2f5ec;--blush:#fdecea;--sand:#fdf3f5;--ink:#0f1e35;--muted:#6b7a90;--border:#dde3ed;--white:#ffffff;--r:10px;--shadow:0 2px 16px rgba(15,30,53,0.08);}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Sora','Noto Sans JP',sans-serif;background:var(--sand);color:var(--ink);min-height:100vh;}
+body.ja{font-family:'Noto Sans JP','Sora',sans-serif;}
+
+/* ── Sidebar ── */
+.sidebar{position:fixed;top:0;left:0;width:220px;height:100vh;background:var(--navy);display:flex;flex-direction:column;z-index:100;}
+.logo{padding:28px 24px 20px;border-bottom:1px solid rgba(255,255,255,0.08);}
+.logo-mark{font-family:'DM Mono',monospace;font-size:20px;color:var(--gold);font-weight:500;}
+.logo-sub{font-size:10px;color:rgba(255,255,255,0.35);letter-spacing:.12em;text-transform:uppercase;margin-top:2px;}
+nav{flex:1;padding:16px 12px;display:flex;flex-direction:column;gap:2px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:8px;cursor:pointer;color:rgba(255,255,255,0.55);font-size:13.5px;font-weight:400;transition:all .18s;border:none;background:none;text-align:left;width:100%;}
+.nav-item:hover{background:rgba(255,255,255,0.07);color:rgba(255,255,255,0.9);}
+.nav-item.active{background:rgba(212,168,67,0.18);color:var(--gold);font-weight:500;}
+.nav-icon{width:18px;text-align:center;font-size:15px;}
+.sidebar-footer{padding:12px 20px 16px;border-top:1px solid rgba(255,255,255,0.07);}
+
+.lang-toggle{display:flex;gap:4px;padding:4px;background:rgba(255,255,255,0.08);border-radius:8px;margin-bottom:8px;}
+.lang-btn{flex:1;padding:5px 0;border:none;border-radius:5px;cursor:pointer;font-size:12px;font-weight:500;background:none;color:rgba(255,255,255,0.4);transition:all .15s;font-family:'Sora',sans-serif;}
+.lang-btn.active{background:var(--gold);color:var(--navy);}
+.sidebar-school{font-size:11px;color:rgba(255,255,255,0.25);}
+
+/* ── Main ── */
+.main{margin-left:220px;min-height:100vh;}
+.topbar{background:var(--white);border-bottom:1px solid var(--border);padding:0 32px;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;}
+.page-title{font-size:17px;font-weight:600;}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+
+/* ── Notification Bell ── */
+.notif-bell-wrap{position:relative;}
+.notif-bell-btn{width:36px;height:36px;border-radius:8px;border:1px solid var(--border);background:var(--white);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s;position:relative;}
+.notif-bell-btn:hover{background:var(--sand);}
+.notif-bell-dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#b52020;border:2px solid var(--white);display:none;}
+.notif-bell-dot.show{display:block;}
+.notif-dropdown{position:absolute;top:calc(100% + 8px);right:0;width:320px;background:var(--white);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 32px rgba(15,30,53,0.14);z-index:200;display:none;overflow:hidden;}
+.notif-dropdown.open{display:block;}
+.notif-drop-head{padding:12px 16px;border-bottom:1px solid var(--border);font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+.notif-item{display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s;}
+.notif-item:last-child{border-bottom:none;}
+.notif-item:hover{background:var(--sand);}
+.notif-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px;}
+.notif-dot.urgent{background:#b52020;}
+.notif-dot.warn{background:#b56a00;}
+.notif-item-text{font-size:13px;font-weight:500;line-height:1.4;}
+.notif-item-sub{font-size:11px;color:var(--muted);margin-top:2px;}
+.notif-empty{padding:20px 16px;text-align:center;font-size:13px;color:var(--muted);}
+
+/* ── Buttons ── */
+.btn{padding:8px 16px;border-radius:8px;font-family:inherit;font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--white);color:var(--ink);transition:all .15s;}
+.btn:hover{background:var(--sand);}
+.btn-primary{background:var(--navy);color:var(--white);border-color:var(--navy);}
+.btn-primary:hover{background:var(--navy2);}
+.btn-gold{background:var(--gold);color:var(--white);border-color:var(--gold);}
+.btn-danger{background:#b52020;color:var(--white);border-color:#b52020;}
+.btn-danger:hover{background:#8b1818;}
+.btn-sm{padding:5px 11px;font-size:12px;}
+.icon-btn{padding:5px 8px;border-radius:6px;border:1px solid var(--border);background:var(--white);cursor:pointer;font-size:14px;transition:all .15s;line-height:1;}
+.icon-btn:hover{background:var(--sand);}
+.icon-btn.danger:hover{background:var(--blush);border-color:#f09595;}
+
+/* ── Content ── */
+.content{padding:28px 32px;}
+.page{display:none;}
+.page.active{display:block;}
+
+/* ── Metrics ── */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px;}
+.metric-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:20px 22px;}
+.metric-label{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;}
+.metric-value{font-family:'DM Mono',monospace;font-size:32px;font-weight:500;line-height:1;}
+.metric-sub{font-size:11px;color:var(--muted);margin-top:6px;}
+.c-green{color:#1a6b38;}.c-amber{color:#b56a00;}.c-red{color:#b52020;}.c-blue{color:#1555a0;}
+
+/* ── Card ── */
+.card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:20px;}
+.card-head{padding:16px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.card-title{font-size:14px;font-weight:600;}
+.card-body{padding:20px 22px;}
+
+/* ── Table ── */
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{text-align:left;padding:10px 14px;font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--border);white-space:nowrap;background:var(--sand);}
+th[onclick]{transition:background .12s,color .12s;}
+th[onclick]:hover{background:var(--ice);color:var(--navy);}
+th[onclick]:active{background:var(--border);transform:scale(0.97);}
+th.sort-active{background:rgba(15,30,53,0.07);color:var(--navy);}
+td{padding:11px 14px;border-bottom:1px solid var(--border);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:#fafbfe;}
+
+/* ── Badges ── */
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:500;white-space:nowrap;}
+.badge-green{background:var(--mint);color:#1a6b38;}
+.badge-amber{background:#fff4e0;color:#b56a00;}
+.badge-red{background:var(--blush);color:#b52020;}
+.badge-blue{background:var(--ice);color:#1555a0;}
+.badge-gray{background:#f1f2f4;color:var(--muted);}
+.badge-navy{background:rgba(15,30,53,0.08);color:var(--navy);}
+
+/* ── Filters ── */
+.filters{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;align-items:center;}
+.filters input,.filters select{padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;background:var(--white);color:var(--ink);outline:none;}
+.filters input:focus,.filters select:focus{border-color:var(--navy);}
+.filters input{flex:1;min-width:180px;}
+
+/* ── Progress ── */
+.pbar{height:5px;background:var(--border);border-radius:99px;overflow:hidden;}
+.pbar-fill{height:100%;border-radius:99px;}
+
+/* ── Avatar ── */
+.avatar{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:var(--ice);color:var(--navy);flex-shrink:0;overflow:hidden;background-size:cover;background-position:center;}
+.name-cell{display:flex;align-items:center;gap:10px;}
+.name-link{cursor:pointer;font-weight:500;color:var(--ink);}
+.name-link:hover{color:var(--navy);text-decoration:underline;}
+
+/* ── Room grid ── */
+.room-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;}
+.room-tile{border-radius:10px;padding:12px 8px;text-align:center;cursor:pointer;border:1.5px solid transparent;transition:all .15s;position:relative;}
+.room-tile:hover{border-color:var(--navy);transform:translateY(-1px);}
+.room-tile.occupied{background:var(--ice);}
+.room-tile.vacant{background:var(--mint);}
+.room-tile.cleaning{background:#fff4e0;}
+.room-tile.maintenance{background:var(--blush);}
+.room-tile.selected{border-color:var(--navy)!important;box-shadow:0 0 0 3px rgba(15,30,53,0.12);}
+.room-tile.dimmed{opacity:0.18;transform:none!important;pointer-events:none;}
+.room-num{font-family:'DM Mono',monospace;font-size:17px;font-weight:500;}
+.room-tile.occupied .room-num{color:#1555a0;}
+.room-tile.vacant .room-num{color:#1a6b38;}
+.room-tile.cleaning .room-num{color:#b56a00;}
+.room-tile.maintenance .room-num{color:#b52020;}
+.room-status-lbl{font-size:9.5px;margin-top:2px;}
+.room-tile.occupied .room-status-lbl{color:#1555a0;}
+.room-tile.vacant .room-status-lbl{color:#1a6b38;}
+.room-tile.cleaning .room-status-lbl{color:#b56a00;}
+.room-tile.maintenance .room-status-lbl{color:#b52020;}
+.room-occ-count{font-size:9px;color:var(--muted);margin-top:2px;}
+
+/* ── Room detail ── */
+.room-detail{background:var(--sand);border-radius:var(--r);padding:20px 22px;border:1px solid var(--border);margin-top:20px;display:none;}
+.room-detail.open{display:block;}
+.detail-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+.room-legend{display:flex;gap:20px;margin-bottom:16px;flex-wrap:wrap;}
+.legend-item{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);}
+.legend-dot{width:12px;height:12px;border-radius:4px;}
+.occupant-card{background:var(--white);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;}
+.occupant-card:last-child{margin-bottom:0;}
+.occupant-info{flex:1;}
+.occupant-name{font-weight:600;font-size:13px;}
+.occupant-meta{font-size:11px;color:var(--muted);margin-top:2px;}
+
+/* ── Modal ── */
+.modal-backdrop{position:fixed;inset:0;background:rgba(15,30,53,0.5);z-index:200;display:none;align-items:center;justify-content:center;}
+.modal-backdrop.open{display:flex;}
+.modal{background:var(--white);border-radius:14px;padding:28px 30px;width:560px;max-width:95vw;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(15,30,53,0.22);}
+.modal-title{font-size:17px;font-weight:600;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;}
+.modal-close{background:none;border:none;cursor:pointer;font-size:20px;color:var(--muted);line-height:1;padding:2px;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.form-full{grid-column:1/-1;}
+.form-group{display:flex;flex-direction:column;gap:5px;}
+.form-label{font-size:11.5px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.06em;}
+.form-group input,.form-group select,.form-group textarea{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;color:var(--ink);outline:none;background:var(--white);}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--navy);}
+.modal-actions{display:flex;justify-content:space-between;align-items:center;margin-top:22px;}
+.modal-actions-right{display:flex;gap:10px;}
+
+/* ── Photo Upload ── */
+.photo-upload-wrap{display:flex;align-items:center;gap:16px;}
+.photo-preview{width:64px;height:64px;border-radius:50%;background:var(--ice);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--muted);overflow:hidden;flex-shrink:0;background-size:cover;background-position:center;}
+.photo-pick-label{cursor:pointer;font-size:12px;padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:var(--white);color:var(--ink);transition:background .15s;display:inline-block;}
+.photo-pick-label:hover{background:var(--sand);}
+.photo-remove{font-size:11px;color:var(--muted);cursor:pointer;background:none;border:none;text-decoration:underline;display:block;margin-top:5px;font-family:inherit;}
+
+/* ── Confirm ── */
+.confirm-box{background:var(--white);border-radius:12px;padding:24px 26px;width:380px;box-shadow:0 20px 60px rgba(15,30,53,0.22);}
+.confirm-title{font-size:15px;font-weight:600;margin-bottom:8px;}
+.confirm-msg{font-size:13px;color:var(--muted);margin-bottom:20px;line-height:1.6;}
+.confirm-actions{display:flex;justify-content:flex-end;gap:10px;}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:28px;right:28px;background:var(--navy);color:white;padding:12px 20px;border-radius:10px;font-size:13px;z-index:999;opacity:0;transform:translateY(8px);transition:all .25s;pointer-events:none;}
+.toast.show{opacity:1;transform:translateY(0);}
+
+/* ── Schedule ── */
+.timeline-item{display:flex;align-items:flex-start;gap:16px;padding:14px 0;border-bottom:1px solid var(--border);}
+.timeline-item:last-child{border-bottom:none;}
+.tl-dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex-shrink:0;}
+.tl-dot.urgent{background:#b52020;}.tl-dot.soon{background:#b56a00;}.tl-dot.ok{background:#1a6b38;}
+.tl-name{font-weight:500;font-size:14px;}
+.tl-meta{font-size:12px;color:var(--muted);margin-top:2px;}
+.tl-right{margin-left:auto;text-align:right;flex-shrink:0;}
+
+/* ── Row actions ── */
+.row-actions{display:flex;gap:4px;opacity:0;transition:opacity .15s;}
+tr:hover .row-actions{opacity:1;}
+
+/* ── Profile Panel ── */
+.profile-overlay{position:fixed;inset:0;z-index:299;display:none;background:rgba(15,30,53,0.18);}
+.profile-overlay.open{display:block;}
+.profile-panel{position:fixed;top:0;right:0;width:380px;height:100vh;background:var(--white);box-shadow:-4px 0 32px rgba(15,30,53,0.18);z-index:300;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;overflow:hidden;}
+.profile-panel.open{transform:translateX(0);}
+.profile-header{padding:28px 24px 22px;background:var(--navy);display:flex;flex-direction:column;align-items:center;gap:10px;position:relative;}
+.profile-close{position:absolute;top:14px;right:14px;background:rgba(255,255,255,0.12);border:none;color:white;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:background .15s;}
+.profile-close:hover{background:rgba(255,255,255,0.24);}
+.profile-avatar-lg{width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,0.18);border:3px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:600;color:white;overflow:hidden;background-size:cover;background-position:center;flex-shrink:0;}
+.profile-name{font-size:17px;font-weight:600;color:white;text-align:center;}
+.profile-subtitle{font-size:12px;color:rgba(255,255,255,0.55);text-align:center;margin-top:2px;}
+.profile-body{flex:1;overflow-y:auto;padding:20px 24px;}
+.profile-section{margin-bottom:22px;}
+.profile-section-label{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:10px;}
+.profile-field{display:flex;justify-content:space-between;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--border);}
+.profile-field:last-child{border-bottom:none;}
+.profile-field-key{font-size:12px;color:var(--muted);min-width:110px;flex-shrink:0;}
+.profile-field-val{font-size:13px;font-weight:500;text-align:right;word-break:break-word;max-width:200px;}
+.profile-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;gap:10px;}
+
+/* ── Print ── */
+@media print{
+  .sidebar,.topbar,.modal-backdrop,.toast,.profile-panel,.profile-overlay{display:none!important;}
+  .main{margin-left:0!important;}
+  .content{padding:12px!important;}
+  body{background:white;}
+  .btn,.icon-btn,.row-actions{display:none!important;}
+  table{font-size:11px;}
+  th,td{padding:6px 10px;}
+}
+
+/* ── Mobile Responsive (<= 768px) ── */
+@media (max-width: 768px) {
+  /* Hide sidebar */
+  .sidebar { display: none !important; }
+  .main { margin-left: 0; padding-bottom: 70px; } /* Space for bottom nav */
+  
+  /* Topbar */
+  .topbar { padding: 0 16px; height: 56px; }
+  .page-title { font-size: 16px; }
+  .topbar-right .btn-sm { display: none; }
+  .mobile-lang-toggle { display: flex !important; margin: 0; background: var(--sand); border:1px solid var(--border); }
+  .mobile-lang-toggle .lang-btn { padding: 5px 8px; font-size: 11px; color: var(--muted); }
+  .mobile-lang-toggle .lang-btn.active { background: var(--white); color: var(--navy); box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-radius: 4px; }
+  
+  /* Layouts */
+  .content { padding: 16px; }
+  .metrics { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .metric-card { padding: 16px; min-height: 90px; }
+  .metric-value { font-size: 26px; }
+  
+  /* Dashboard & Schedule layout */
+  #page-dashboard > div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+  #page-schedule > div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+  
+  /* Modals to Bottom Sheets */
+  .modal { width: 100%; border-radius: 20px 20px 0 0; position: absolute; bottom: 0; max-height: 90vh; padding: 24px 20px 30px; margin: 0; box-shadow: 0 -10px 40px rgba(0,0,0,0.15); animation: slideUp 0.3s cubic-bezier(0.1, 0.9, 0.2, 1); }
+  .form-grid { grid-template-columns: 1fr; }
+  .modal-actions { flex-direction: column-reverse; gap: 12px; }
+  .modal-actions-right { width: 100%; display: flex; gap: 10px; flex-direction: column; }
+  .modal-actions button, #stu-delete-btn button, #room-delete-btn button { width: 100%; padding: 12px; }
+  #stu-delete-btn, #room-delete-btn { width: 100%; }
+  
+  /* Profile Panel to Bottom Sheet */
+  .profile-panel { width: 100%; height: 85vh; top: auto; bottom: 0; transform: translateY(100%); border-radius: 20px 20px 0 0; }
+  .profile-panel.open { transform: translateY(0); }
+  .profile-header { padding: 20px 20px 16px; flex-direction: row; text-align: left; gap: 16px; }
+  .profile-header > div { text-align: left; flex: 1; }
+  .profile-name { text-align: left; font-size: 16px; }
+  .profile-subtitle { text-align: left; }
+  .profile-avatar-lg { width: 56px; height: 56px; font-size: 20px; }
+  .profile-close { top: 16px; right: 16px; }
+  
+  /* Tables to Cards */
+  .tbl-wrap { overflow: visible; background: transparent; border: none; }
+  table { display: block; }
+  thead { display: none; }
+  tbody { display: flex; flex-direction: column; gap: 12px; }
+  tr { display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 14px; position: relative; box-shadow: 0 1px 3px rgba(0,0,0,0.02); }
+  tr:hover td { background: transparent; }
+  td { padding: 4px 0; border: none; display: flex; align-items: center; font-size: 13px; }
+  
+  #stu-tbody td:last-child { display: none; } /* Hide actions column on mobile (accessed via profile) */
+  #stu-tbody td { justify-content: space-between; }
+  
+  /* Hide minor columns in mobile student "card" view */
+  #stu-tbody td:nth-child(1), /* ID */
+  #stu-tbody td:nth-child(5)  /* Enrolled */
+  { display: none; }
+  
+  #stu-tbody td:nth-child(2) { flex-direction: column; align-items: flex-start; margin-bottom: 8px; } /* Avatar+name */
+  #stu-tbody td:nth-child(3)::before { content: "Country"; color: var(--muted); font-size: 11px; }
+  #stu-tbody td:nth-child(4)::before { content: "Course"; color: var(--muted); font-size: 11px; text-align: left; }
+  #stu-tbody td:nth-child(6)::before { content: "Ends"; color: var(--muted); font-size: 11px; }
+  #stu-tbody td:nth-child(7)::before { content: "Move-out"; color: var(--muted); font-size: 11px; }
+  #stu-tbody td:nth-child(8)::before { content: "Room"; color: var(--muted); font-size: 11px; }
+  
+  /* Same for dash-table */
+  #dash-table tr { padding: 12px; }
+  #dash-table td { flex-direction: row; justify-content: space-between; }
+  #dash-table td:nth-child(2) { display: none; } /* Hide country */
+  #dash-table td:nth-child(3)::before { content: "Course"; color: var(--muted); font-size: 11px; }
+  #dash-table td:nth-child(4)::before { content: "Ends"; color: var(--muted); font-size: 11px; }
+  
+  /* Lodging Grid */
+  .room-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .room-tile { padding: 10px 4px; }
+  .room-num { font-size: 15px; }
+  
+  /* Touch Targets */
+  .btn, .form-group input, .form-group select { min-height: 44px; }
+  .filters { flex-direction: column; align-items: stretch; }
+  
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+}
+
+/* ── Mobile Bottom Nav ── */
+.bottom-nav {
+  display: none;
+  position: fixed; bottom: 0; left: 0; width: 100%;
+  height: 65px;
+  background: var(--white);
+  border-top: 1px solid var(--border);
+  z-index: 100;
+  padding-bottom: env(safe-area-inset-bottom);
+  flex-direction: row !important; /* override sidebar nav rule */
+  justify-content: space-around;
+  align-items: stretch;
+}
+.bnav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  height: 100%;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+  gap: 3px;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  position: relative;
+  transition: color 0.15s, background 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 0;
+}
+/* Press effect */
+.bnav-item:active {
+  background: rgba(212,168,67,0.10);
+  transform: scale(0.93);
+  transition: transform 0.08s, background 0.08s;
+}
+/* Active state — gold pill indicator above icon */
+.bnav-item.active {
+  color: var(--gold);
+}
+.bnav-item.active::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 3px;
+  background: var(--gold);
+  border-radius: 99px;
+}
+.bnav-icon {
+  font-size: 19px;
+  font-family: 'DM Mono', monospace;
+  line-height: 1;
+  margin-top: 4px; /* push icon down slightly to make room for pill */
+}
+@media (max-width: 768px) { .bottom-nav { display: flex; } }
+
+/* ── Mobile FAB ── */
+.fab { display: none; position: fixed; bottom: 85px; right: 20px; width: 56px; height: 56px; border-radius: 50%; background: var(--navy); color: white; align-items: center; justify-content: center; font-size: 28px; box-shadow: 0 4px 14px rgba(15,30,53,0.3); z-index: 90; border: none; cursor: pointer; transition: transform 0.2s; padding: 0; line-height: 1; }
+.fab:active { transform: scale(0.92); }
+@media (max-width: 768px) { .fab { display: flex; } }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="logo">
+    <div class="logo-mark">教習生管理</div>
+    <div class="logo-sub" id="sb-sub">Management System</div>
+  </div>
+  <nav>
+    <button class="nav-item active" onclick="showPage('dashboard')" id="nav-dashboard"><span class="nav-icon">⊞</span><span data-t="nav_dashboard">Dashboard</span></button>
+    <button class="nav-item" onclick="showPage('students')" id="nav-students"><span class="nav-icon">☻</span><span data-t="nav_students">Students</span></button>
+    <button class="nav-item" onclick="showPage('lodging')" id="nav-lodging"><span class="nav-icon">⌂</span><span data-t="nav_lodging">Lodging</span></button>
+    <button class="nav-item" onclick="showPage('schedule')" id="nav-schedule"><span class="nav-icon">◷</span><span data-t="nav_schedule">Schedule</span></button>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="lang-toggle">
+      <button class="lang-btn active" onclick="setLang('en')" id="btn-en">EN</button>
+      <button class="lang-btn" onclick="setLang('ja')" id="btn-ja">日本語</button>
+    </div>
+    <div class="sidebar-school" data-t="school_name">Hirosawa DS</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="topbar">
+    <div class="page-title" id="page-title">Dashboard</div>
+    <div class="topbar-right">
+      <div class="notif-bell-wrap" id="notif-bell-wrap">
+        <button class="notif-bell-btn" onclick="toggleNotifDropdown(event)" title="Notifications">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display:block;pointer-events:none;">
+            <path d="M8 1.5a4.5 4.5 0 0 1 4.5 4.5c0 2.5.5 3.5 1 4H2.5c.5-.5 1-1.5 1-4A4.5 4.5 0 0 1 8 1.5Z"/>
+            <path d="M6.5 13.5a1.5 1.5 0 0 0 3 0"/>
+          </svg>
+          <span class="notif-bell-dot" id="notif-bell-dot"></span>
+        </button>
+        <div class="notif-dropdown" id="notif-dropdown">
+          <div class="notif-drop-head" id="notif-drop-head">Notifications</div>
+          <div id="notif-list"></div>
+        </div>
+      </div>
+      <div class="lang-toggle mobile-lang-toggle" style="display:none;">
+        <button class="lang-btn active" onclick="setLang('en')" id="btn-en-mob">EN</button>
+        <button class="lang-btn" onclick="setLang('ja')" id="btn-ja-mob">JA</button>
+      </div>
+      <button class="btn btn-sm" onclick="openRoomModal()" data-t="btn_add_room">+ Add Room</button>
+      <button class="btn btn-primary btn-sm" onclick="openStudentModal()" data-t="btn_add_student">+ Add Student</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="content page active" id="page-dashboard">
+    <div class="metrics" id="dash-metrics"></div>
+    <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:20px;">
+      <div class="card">
+        <div class="card-head"><span class="card-title" data-t="dash_active_students">Active students</span><button class="btn btn-sm" onclick="showPage('students')" id="dash-view-all" style="font-size:12px;"></button></div>
+        <div class="tbl-wrap"><table id="dash-table">
+          <thead><tr>
+            <th data-t="col_name">Name</th><th data-t="col_country">Country</th>
+            <th data-t="col_course">Course</th><th data-t="col_ends">Ends</th><th data-t="col_status">Status</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="card-title" data-t="dash_room_summary">Room summary</span></div>
+        <div class="card-body" id="dash-rooms"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STUDENTS -->
+  <div class="content page" id="page-students">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title" data-t="nav_students">Students</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button class="icon-btn" onclick="exportCSV()" title="Export CSV" data-t="btn_export_csv">📥</button>
+          <button class="icon-btn" onclick="printPDF()" title="Print / PDF" data-t="btn_print_pdf">🖨️</button>
+          <button class="btn btn-primary btn-sm" onclick="openStudentModal()" data-t="btn_add_student">+ Add Student</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="filters">
+          <input type="text" id="stu-search" data-t-placeholder="search_placeholder" oninput="renderStudents()"/>
+          <select id="stu-status" onchange="renderStudents()">
+            <option value="" data-t="all_statuses">All statuses</option>
+            <option value="Studying" data-t="status_studying">Studying</option>
+            <option value="Pending Start" data-t="status_pending">Pending Start</option>
+            <option value="On Leave" data-t="status_leave">On Leave</option>
+            <option value="Graduated" data-t="status_graduated">Graduated</option>
+            <option value="Withdrawn" data-t="status_withdrawn">Withdrawn</option>
+          </select>
+          <select id="stu-country" onchange="renderStudents()">
+            <option value="" data-t="all_countries">All countries</option>
+          </select>
+        </div>
+      </div>
+      <div class="tbl-wrap"><table>
+        <thead><tr>
+          <th onclick="sortStudents('id')" style="cursor:pointer;" data-t="col_id">ID <span id="sort-id"></span></th>
+          <th onclick="sortStudents('name')" style="cursor:pointer;" data-t="col_name">Name <span id="sort-name"></span></th>
+          <th onclick="sortStudents('country')" style="cursor:pointer;" data-t="col_country">Country <span id="sort-country"></span></th>
+          <th onclick="sortStudents('course')" style="cursor:pointer;" data-t="col_course">Course <span id="sort-course"></span></th>
+          <th onclick="sortStudents('start')" style="cursor:pointer;" data-t="col_enrolled">Enrolled <span id="sort-start"></span></th>
+          <th onclick="sortStudents('end')" style="cursor:pointer;" data-t="col_ends">Ends <span id="sort-end"></span></th>
+          <th onclick="sortStudents('checkout')" style="cursor:pointer;" data-t="col_moveout">Move-out <span id="sort-checkout"></span></th>
+          <th onclick="sortStudents('room')" style="cursor:pointer;" data-t="col_room">Room <span id="sort-room"></span></th>
+          <th onclick="sortStudents('status')" style="cursor:pointer;" data-t="col_status">Status <span id="sort-status"></span></th>
+          <th data-t="col_actions">Actions</th>
+        </tr></thead>
+        <tbody id="stu-tbody"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- DORMITORY -->
+  <div class="content page" id="page-lodging">
+    <div class="metrics" id="dorm-metrics"></div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title" data-t="nav_lodging">Lodging</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span style="font-size:12px;color:var(--muted);" data-t="click_room_hint">Click a room for details</span>
+          <button class="btn btn-sm" onclick="openRoomModal()" data-t="btn_add_room">+ Add Room</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="filters">
+          <input type="text" id="dorm-search" data-t-placeholder="dorm_search_placeholder" oninput="renderLodging()"/>
+          <select id="dorm-floor" onchange="renderLodging()"><option value="" data-t="all_floors">All floors</option></select>
+          <select id="dorm-building" onchange="renderLodging()"><option value="" data-t="all_buildings">All buildings</option></select>
+          <select id="dorm-status" onchange="renderLodging()">
+            <option value="" data-t="all_statuses">All statuses</option>
+            <option value="occupied" data-t="status_occupied">Occupied</option>
+            <option value="vacant" data-t="status_vacant">Vacant</option>
+            <option value="cleaning" data-t="status_cleaning">Needs cleaning</option>
+            <option value="maintenance" data-t="status_maintenance">Maintenance</option>
+          </select>
+        </div>
+        <div class="room-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--ice);border:1px solid #85B7EB;"></div><span data-t="status_occupied">Occupied</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--mint);border:1px solid #5DCAA5;"></div><span data-t="status_vacant">Vacant</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:#fff4e0;border:1px solid #FAC775;"></div><span data-t="status_cleaning">Needs cleaning</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--blush);border:1px solid #F09595;"></div><span data-t="status_maintenance">Maintenance</span></div>
+        </div>
+        <div class="room-grid" id="room-grid"></div>
+        <div class="room-detail" id="room-detail"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCHEDULE -->
+  <div class="content page" id="page-schedule">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+      <div class="card">
+        <div class="card-head"><span class="card-title" data-t="sched_completions">Upcoming completions</span></div>
+        <div class="card-body" id="sched-completions"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="card-title" data-t="sched_cleaning">Rooms needing attention</span></div>
+        <div class="card-body" id="sched-cleaning"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title" data-t="sched_all_events">All events within 30 days</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr>
+          <th data-t="col_name">Name</th><th data-t="col_country">Country</th>
+          <th data-t="col_course_ends">Course ends</th><th data-t="col_days_away">Days away</th>
+          <th data-t="col_room">Room</th><th data-t="col_action_needed">Action needed</th>
+        </tr></thead>
+        <tbody id="sched-tbody"></tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+
+<!-- STUDENT MODAL -->
+<div class="modal-backdrop" id="stu-modal" onclick="closeModalOutside(event,'stu-modal')">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="stu-modal-title"></span>
+      <button class="modal-close" onclick="closeModal('stu-modal')">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group form-full">
+        <label class="form-label" data-t="field_photo">Photo</label>
+        <div class="photo-upload-wrap">
+          <div class="photo-preview" id="sf-photo-preview">📷</div>
+          <div>
+            <label class="photo-pick-label" for="sf-photo-input" data-t="btn_choose_photo">Choose photo</label>
+            <input type="file" id="sf-photo-input" accept="image/*" style="display:none" onchange="handlePhotoUpload(event)"/>
+            <button class="photo-remove" onclick="removePhoto()" id="sf-remove-photo" style="display:none;" data-t="btn_remove_photo">Remove photo</button>
+          </div>
+        </div>
+      </div>
+      <div class="form-group form-full"><label class="form-label" data-t="field_student_id">Student ID *</label><input type="text" id="sf-id"/></div>
+      <div class="form-group"><label class="form-label" data-t="field_fullname">Full name *</label><input type="text" id="sf-name"/></div>
+      <div class="form-group"><label class="form-label" data-t="field_katakana">Katakana Name</label><input type="text" id="sf-katakana"/></div>
+      <div class="form-group">
+        <label class="form-label" data-t="field_nationality">Nationality *</label>
+        <select id="sf-country" onchange="handleCountryChange()">
+          <option value="" data-t="select_country">Select country</option>
+          <option value="Vietnam">ベトナム</option>
+          <option value="Philippines">フィリピン</option>
+          <option value="Indonesia">インドネシア</option>
+          <option value="Nepal">ネパール</option>
+          <option value="Myanmar">ミャンマー</option>
+          <option value="Bangladesh">バングラデシュ</option>
+          <option value="India">インド</option>
+          <option value="Thailand">タイ</option>
+          <option value="China">中国</option>
+          <option value="Other">その他</option>
+        </select>
+        <input type="text" id="sf-country-other" placeholder="国名を入力 / Enter country name" style="display:none;margin-top:6px;"/>
+      </div>
+      <div class="form-group"><label class="form-label" data-t="field_language">Language</label><input type="text" id="sf-lang"/></div>
+      <div class="form-group">
+        <label class="form-label" data-t="field_course">Course type</label>
+        <select id="sf-course">
+          <option>AT普通車</option><option>MT普通車</option><option>準中</option>
+          <option>大型二輪</option><option>二輪免許</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-t="col_status">Status</label>
+        <select id="sf-status">
+          <option value="Studying" data-t="status_studying">Studying</option>
+          <option value="Pending Start" data-t="status_pending">Pending Start</option>
+          <option value="On Leave" data-t="status_leave">On Leave</option>
+          <option value="Graduated" data-t="status_graduated">Graduated</option>
+          <option value="Withdrawn" data-t="status_withdrawn">Withdrawn</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label" data-t="field_enroll_date">Enrollment date *</label><div style="display:flex;gap:6px;align-items:center;"><input type="date" id="sf-start" style="flex:1;"/><button type="button" onclick="document.getElementById('sf-start').value=''" style="padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--white);cursor:pointer;color:var(--muted);font-size:13px;line-height:1;flex-shrink:0;" title="Clear">✕</button></div></div>
+      <div class="form-group"><label class="form-label" data-t="field_end_date">Course end date</label><div style="display:flex;gap:6px;align-items:center;"><input type="date" id="sf-end" style="flex:1;"/><button type="button" onclick="document.getElementById('sf-end').value=''" style="padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--white);cursor:pointer;color:var(--muted);font-size:13px;line-height:1;flex-shrink:0;" title="Clear">✕</button></div></div>
+      <div class="form-group"><label class="form-label" data-t="field_moveout">Move-out date</label><div style="display:flex;gap:6px;align-items:center;"><input type="date" id="sf-checkout" style="flex:1;"/><button type="button" onclick="document.getElementById('sf-checkout').value=''" style="padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--white);cursor:pointer;color:var(--muted);font-size:13px;line-height:1;flex-shrink:0;" title="Clear">✕</button></div></div>
+      <div class="form-group">
+        <label class="form-label" data-t="field_room">Lodging room</label>
+        <select id="sf-room"><option value="" data-t="no_room">No room</option></select>
+      </div>
+      <div class="form-group"><label class="form-label" data-t="field_emergency">Emergency contact</label><input type="text" id="sf-emergency"/></div>
+      <div class="form-group form-full"><label class="form-label" data-t="field_notes">Notes</label><textarea id="sf-notes" rows="2" style="resize:vertical;"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <div id="stu-delete-btn"></div>
+      <div class="modal-actions-right">
+        <button class="btn" onclick="closeModal('stu-modal')" data-t="btn_cancel">Cancel</button>
+        <button class="btn btn-primary" onclick="saveStudent()" data-t="btn_save_student">Save student</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ROOM MODAL -->
+<div class="modal-backdrop" id="room-modal" onclick="closeModalOutside(event,'room-modal')">
+  <div class="modal" style="width:460px;">
+    <div class="modal-title">
+      <span id="room-modal-title"></span>
+      <button class="modal-close" onclick="closeModal('room-modal')">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label" data-t="field_room_number">Room number *</label><input type="text" id="rf-num"/></div>
+      <div class="form-group"><label class="form-label" data-t="field_floor">Floor</label><input type="text" id="rf-floor"/></div>
+      <div class="form-group"><label class="form-label" data-t="field_capacity">Capacity (beds)</label><input type="text" id="rf-capacity" placeholder="e.g. 2"/></div>
+      <div class="form-group"><label class="form-label" data-t="field_building">Building / Block</label><input type="text" id="rf-building"/></div>
+      <div class="form-group"><label class="form-label" data-t="col_status">Status</label>
+        <select id="rf-status">
+          <option value="vacant">Vacant</option><option value="occupied">Occupied</option>
+          <option value="cleaning">Needs Cleaning</option><option value="maintenance">Maintenance</option>
+        </select>
+      </div>
+      <div class="form-group form-full"><label class="form-label" data-t="field_address">Address / Location note</label><input type="text" id="rf-address"/></div>
+      <div class="form-group form-full"><label class="form-label" data-t="field_notes">Notes / Amenities</label><textarea id="rf-notes" rows="2" style="resize:vertical;"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <div id="room-delete-btn"></div>
+      <div class="modal-actions-right">
+        <button class="btn" onclick="closeModal('room-modal')" data-t="btn_cancel">Cancel</button>
+        <button class="btn btn-primary" onclick="saveRoom()" data-t="btn_save_room">Save room</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAINTENANCE NOTE MODAL -->
+<div class="modal-backdrop" id="maint-modal" onclick="closeModalOutside(event,'maint-modal')">
+  <div class="modal" style="width:420px;">
+    <div class="modal-title">
+      <span data-t="maint_modal_title">Log maintenance issue</span>
+      <button class="modal-close" onclick="closeModal('maint-modal')">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group form-full">
+        <label class="form-label" data-t="maint_desc_label">Description *</label>
+        <textarea id="maint-note-input" rows="3" style="resize:vertical;" placeholder="e.g. Futon needs replacing, light bulb out…"></textarea>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <div></div>
+      <div class="modal-actions-right">
+        <button class="btn" onclick="closeModal('maint-modal')" data-t="btn_cancel">Cancel</button>
+        <button class="btn btn-danger" onclick="saveMaintenanceNote()" data-t="btn_log_maintenance">Log maintenance issue</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal-backdrop" id="confirm-modal">
+  <div class="confirm-box">
+    <div class="confirm-title" id="confirm-title"></div>
+    <div class="confirm-msg" id="confirm-msg"></div>
+    <div class="confirm-actions">
+      <button class="btn" onclick="closeModal('confirm-modal')" data-t="btn_cancel">Cancel</button>
+      <button class="btn btn-danger" id="confirm-ok">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE PANEL -->
+<div class="profile-overlay" id="profile-overlay" onclick="closeProfile()"></div>
+<div class="profile-panel" id="profile-panel">
+  <div class="profile-header">
+    <button class="profile-close" onclick="closeProfile()">×</button>
+    <div class="profile-avatar-lg" id="prf-avatar"></div>
+    <div>
+      <div class="profile-name" id="prf-name"></div>
+      <div class="profile-subtitle" id="prf-subtitle"></div>
+    </div>
+  </div>
+  <div class="profile-body" id="profile-body"></div>
+  <div class="profile-footer" id="profile-footer"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- BOTTOM NAV (Mobile) -->
+<nav class="bottom-nav">
+  <button class="bnav-item active" onclick="showPage('dashboard')" id="bnav-dashboard"><span class="bnav-icon">⊞</span><span data-t="nav_dashboard">Dashboard</span></button>
+  <button class="bnav-item" onclick="showPage('students')" id="bnav-students"><span class="bnav-icon">☻</span><span data-t="nav_students">Students</span></button>
+  <button class="bnav-item" onclick="showPage('lodging')" id="bnav-lodging"><span class="bnav-icon">⌂</span><span data-t="nav_lodging">Lodging</span></button>
+  <button class="bnav-item" onclick="showPage('schedule')" id="bnav-schedule"><span class="bnav-icon">◷</span><span data-t="nav_schedule">Schedule</span></button>
+</nav>
+
+<!-- FAB (Mobile) -->
+<button class="fab" id="main-fab" onclick="fabAction()" title="Add">+</button>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// TRANSLATIONS
+// ══════════════════════════════════════════════════════════════
+const STRINGS = {
+  en: {
+    nav_dashboard:'Dashboard',nav_students:'Students',nav_lodging:'Lodging',nav_schedule:'Schedule',
+    school_name:'Hirosawa DS',sb_sub:'Management System',
+    btn_add_room:'+ Add Room',btn_add_student:'+ Add Student',
+    btn_cancel:'Cancel',btn_delete:'Delete',btn_save_student:'Save student',btn_save_room:'Save room',
+    btn_edit_room:'✏️ Edit room',btn_remove_room:'🗑️ Remove',
+    btn_export_csv:'📥',btn_print_pdf:'🖨️',
+    btn_choose_photo:'Choose photo',btn_remove_photo:'Remove photo',
+    dash_active_students:'Active students',dash_room_summary:'Room summary',
+    col_name:'Name',col_country:'Country',col_course:'Course',col_ends:'Ends',col_status:'Status',
+    col_enrolled:'Enrolled',col_days_left:'Days left',col_progress:'Progress',col_room:'Room',
+    col_actions:'Actions',col_course_ends:'Course ends',col_moveout:'Move-out',col_days_away:'Days away',col_action_needed:'Action needed',
+    search_placeholder:'Search name, ID, country…',
+    dorm_search_placeholder:'Search room no. or occupant name…',
+    all_statuses:'All statuses',all_countries:'All countries',all_floors:'All floors',all_buildings:'All buildings',
+    status_studying:'Studying',status_pending:'Pending Start',status_leave:'On Leave',
+    status_graduated:'Graduated',status_withdrawn:'Withdrawn',
+    status_occupied:'Occupied',status_vacant:'Vacant',status_cleaning:'Needs cleaning',status_maintenance:'Maintenance',
+    click_room_hint:'Click a room for details',
+    sched_completions:'Upcoming completions',sched_cleaning:'Rooms needing attention',sched_all_events:'All events within 30 days',
+    field_fullname:'Full name *',field_nationality:'Nationality *',field_language:'Language',
+    field_course:'Course type',field_photo:'Photo',
+    field_enroll_date:'Enrollment date *',field_end_date:'Course end date *',field_moveout:'Move-out date',field_room:'Lodging room',
+    field_emergency:'Emergency contact',field_notes:'Notes',
+    field_room_number:'Room number *',field_floor:'Floor',field_capacity:'Capacity (beds)',
+    field_building:'Building / Block',field_address:'Address / Location note',
+    select_country:'Select country',no_room:'No room',
+    add_student_title:'Add student',edit_student_title:'Edit student',
+    add_room_title:'Add room',edit_room_title:'Edit room',
+    delete_student_title:'Delete student?',delete_room_title:'Delete room?',
+    delete_student_msg:(name)=>`This will permanently remove ${name} from the system. Their room (if assigned) will be marked as needing cleaning.`,
+    delete_room_msg:(num,floor)=>`This will permanently remove Room ${num} (${floor}) from the system.`,
+    btn_delete_student:'Delete student',btn_delete_room:'Delete room',
+    metric_total_students:'Total students',metric_studying:'Currently studying',
+    metric_urgent:'Urgent (≤7 days)',metric_rooms_occupied:'Rooms occupied',
+    metric_graduated:'graduated',metric_finishing:'finishing ≤30d',
+    metric_grad_docs:'Need graduation docs',metric_room_not_ready:'Room not ready for move-in',metric_vacant:'vacant',metric_attention:'need attention',
+    metric_total_rooms:'Total rooms',metric_occupied:'Occupied',
+    metric_vacant_ready:'Vacant / Ready',metric_need_attention:'Need attention',
+    metric_cleaning:'cleaning',metric_maintenance:'maintenance',
+    rm_status_occupied:'Occupied',rm_status_vacant:'Vacant',rm_status_cleaning:'Needs cleaning',rm_status_maintenance:'Maintenance',
+    rm_tile_occupied:'Occupied',rm_tile_vacant:'Vacant',rm_tile_cleaning:'Cleaning',rm_tile_repair:'Repair',
+    detail_occupant:'Occupants',detail_country:'Country',detail_course:'Course',
+    detail_checkout:'Check-out',detail_emergency:'Emergency',detail_notes:'Notes',
+    btn_mark_clean:'✓ Mark as clean & ready',btn_assign_student:'Assign student',
+    btn_checkout:'Check out',btn_log_maintenance:'Log maintenance issue',btn_mark_cleaning:'Mark needs cleaning',
+    room_cleaning_msg:'Needs cleaning before next guest.',
+    room_maintenance_msg:'Under maintenance/repair.',room_vacant_msg:'Ready for a new student.',
+    days_left_suffix:'d left',days_suffix:'d',
+    sched_no_completions:'No upcoming completions ✓',sched_all_clean:'All rooms are clean! ✓',
+    sched_mark_clean:'Mark clean',sched_no_events:'No events in the next 30 days ✓',
+    action_urgent:'Room needs cleaning/maintenance before move-in',action_soon:'Plan room turnover & cleaning',
+    no_students:'No students found',
+    toast_student_updated:'Student updated.',toast_student_added:'Student added.',toast_student_deleted:'Student deleted.',
+    toast_room_updated:'Room updated.',toast_room_added:'Room added.',toast_room_deleted:'Room deleted.',
+    toast_room_marked:(num,st)=>`Room ${num} marked as ${st}.`,
+    toast_checked_out:(name,num)=>`${name} checked out. Room ${num} marked for cleaning.`,
+    toast_room_required:'Room number is required.',toast_room_exists:'A room with this number already exists.',
+    toast_fill_required:'Please fill in name, country, and enrollment date.',
+    toast_cant_delete_room:'Cannot delete — a student is currently in this room. Check them out first.',
+    toast_room_full:'This room is at full capacity.',
+    maint_modal_title:'Log maintenance issue',maint_desc_label:'Description *',
+    toast_maint_logged:(num)=>`Maintenance logged for Room ${num}.`,
+    field_student_id:'Student ID *',
+    profile_course_info:'Course info',profile_contact:'Contact & notes',
+    profile_enrolled:'Enrolled',profile_ends:'Course ends',profile_room:'Room',
+    profile_emergency:'Emergency',profile_notes:'Notes',profile_progress:'Progress',
+    profile_no_room:'No room assigned',btn_edit_student:'Edit student',
+    beds_of:(occ,beds)=>`${occ}/${beds} beds`,csv_exported:(n)=>`Exported ${n} student(s).`,
+    dash_view_all:(n)=>`View all ${n} →`,
+  },
+  ja: {
+    nav_dashboard:'ダッシュボード',nav_students:'受講生',nav_lodging:'合宿',nav_schedule:'スケジュール',
+    school_name:'広沢DS',sb_sub:'管理システム',
+    btn_add_room:'+ 部屋追加',btn_add_student:'+ 受講生追加',
+    btn_cancel:'キャンセル',btn_delete:'削除',btn_save_student:'保存',btn_save_room:'保存',
+    btn_edit_room:'✏️ 部屋を編集',btn_remove_room:'🗑️ 削除',
+    btn_export_csv:'📥',btn_print_pdf:'🖨️',
+    btn_choose_photo:'写真を選択',btn_remove_photo:'写真を削除',
+    dash_active_students:'受講中の生徒',dash_room_summary:'部屋の概要',
+    col_name:'氏名',col_country:'国籍',col_course:'教習種別',col_ends:'修了日',col_status:'状態',
+    col_enrolled:'入校日',col_days_left:'残り日数',col_progress:'進捗',col_room:'部屋',
+    col_actions:'操作',col_course_ends:'教習修了日',col_moveout:'退室予定日',col_days_away:'残り',col_action_needed:'必要な対応',
+    search_placeholder:'氏名・ID・国籍で検索…',
+    dorm_search_placeholder:'部屋番号・入居者名で検索…',
+    all_statuses:'全ステータス',all_countries:'全国籍',all_floors:'全階',all_buildings:'全棟',
+    status_studying:'受講中',status_pending:'入校待ち',status_leave:'休校中',
+    status_graduated:'修了',status_withdrawn:'退校',
+    status_occupied:'入居中',status_vacant:'空室',status_cleaning:'清掃中',status_maintenance:'修繕中',
+    click_room_hint:'部屋をクリックして詳細を表示',
+    sched_completions:'修了予定',sched_cleaning:'対応が必要な部屋',sched_all_events:'30日以内の予定',
+    field_student_id:'受講生ID *',field_fullname:'氏名 *',field_katakana:'フリガナ',field_nationality:'国籍 *',field_language:'言語',
+    field_course:'教習種別',field_photo:'写真',
+    field_enroll_date:'入校日 *',field_end_date:'修了予定日 *',field_moveout:'退室予定日',field_room:'合宿の部屋',
+    field_emergency:'緊急連絡先',field_notes:'備考',
+    field_room_number:'部屋番号 *',field_floor:'階',field_capacity:'定員（ベッド数）',
+    field_building:'棟',field_address:'場所・備考',
+    select_country:'国籍を選択',no_room:'部屋なし',
+    add_student_title:'受講生を追加',edit_student_title:'受講生を編集',
+    add_room_title:'部屋を追加',edit_room_title:'部屋を編集',
+    delete_student_title:'受講生を削除しますか？',delete_room_title:'部屋を削除しますか？',
+    delete_student_msg:(name)=>`${name} のデータを完全に削除します。割り当てられた部屋は清掃待ちになります。`,
+    delete_room_msg:(num,floor)=>`部屋 ${num}（${floor}）を完全に削除します。`,
+    btn_delete_student:'受講生を削除',btn_delete_room:'部屋を削除',
+    metric_total_students:'受講生合計',metric_studying:'受講中',
+    metric_urgent:'緊急（7日以内）',metric_rooms_occupied:'入居中の部屋',
+    metric_graduated:'修了者',metric_finishing:'30日以内に修了',
+    metric_grad_docs:'卒業書類の準備が必要',metric_room_not_ready:'入居前に部屋の対応が必要',metric_vacant:'空室',metric_attention:'要対応',
+    metric_total_rooms:'部屋数合計',metric_occupied:'入居中',
+    metric_vacant_ready:'空室・準備完了',metric_need_attention:'要対応',
+    metric_cleaning:'清掃待ち',metric_maintenance:'修繕中',
+    rm_status_occupied:'入居中',rm_status_vacant:'空室',rm_status_cleaning:'清掃待ち',rm_status_maintenance:'修繕中',
+    rm_tile_occupied:'入居中',rm_tile_vacant:'空室',rm_tile_cleaning:'清掃中',rm_tile_repair:'修繕中',
+    detail_occupant:'入居者',detail_country:'国籍',detail_course:'教習種別',
+    detail_checkout:'退室予定日',detail_emergency:'緊急連絡先',detail_notes:'備考',
+    btn_mark_clean:'✓ 清掃完了・空室にする',btn_assign_student:'受講生を割り当てる',
+    btn_checkout:'チェックアウト',btn_log_maintenance:'修繕を記録',btn_mark_cleaning:'清掃待ちにする',
+    room_cleaning_msg:'次の入居前に清掃が必要です。',
+    room_maintenance_msg:'修繕・点検中です。',room_vacant_msg:'空室・新しい受講生を受け入れ可能。',
+    days_left_suffix:'日残',days_suffix:'日',
+    sched_no_completions:'修了予定なし ✓',sched_all_clean:'全室清掃済み ✓',
+    sched_mark_clean:'清掃完了',sched_no_events:'30日以内の予定はありません ✓',
+    action_urgent:'入居前に部屋の清掃・修繕が必要',action_soon:'退室・清掃の準備が必要',
+    no_students:'受講生が見つかりません',
+    toast_student_updated:'受講生情報を更新しました。',toast_student_added:'受講生を追加しました。',toast_student_deleted:'受講生を削除しました。',
+    toast_room_updated:'部屋情報を更新しました。',toast_room_added:'部屋を追加しました。',toast_room_deleted:'部屋を削除しました。',
+    toast_room_marked:(num,st)=>`部屋 ${num} を ${st} に変更しました。`,
+    toast_checked_out:(name,num)=>`${name} がチェックアウト。部屋 ${num} は清掃待ちになりました。`,
+    toast_room_required:'部屋番号を入力してください。',toast_room_exists:'同じ番号の部屋が既に存在します。',
+    toast_fill_required:'氏名・国籍・入校日を入力してください。',
+    toast_cant_delete_room:'削除できません。現在この部屋に受講生が入居しています。',
+    toast_room_full:'この部屋は定員に達しています。',
+    maint_modal_title:'修繕内容を記録',maint_desc_label:'内容 *',
+    toast_maint_logged:(num)=>`部屋 ${num} の修繕内容を記録しました。`,
+    profile_course_info:'教習情報',profile_contact:'連絡先・備考',
+    profile_enrolled:'入校日',profile_ends:'修了予定日',profile_room:'部屋',
+    profile_emergency:'緊急連絡先',profile_notes:'備考',profile_progress:'進捗',
+    profile_no_room:'部屋未割当',btn_edit_student:'受講生を編集',
+    beds_of:(occ,beds)=>`${occ}/${beds}床`,csv_exported:(n)=>`${n}名をエクスポートしました。`,
+    dash_view_all:(n)=>`全${n}名を表示 →`,
+  }
+};
+
+// ══════════════════════════════════════════════════════════════
+// STATE & HELPERS
+// ══════════════════════════════════════════════════════════════
+const FLAGS={Vietnam:'🇻🇳',Philippines:'🇵🇭',Indonesia:'🇮🇩',Nepal:'🇳🇵',Myanmar:'🇲🇲',Bangladesh:'🇧🇩',India:'🇮🇳',Thailand:'🇹🇭',China:'🇨🇳'};
+const TODAY=new Date(new Date().setHours(0,0,0,0));
+let lang=localStorage.getItem('djp_lang')||'en';
+let T=STRINGS[lang];
+
+function t(key,...args){const v=T[key];if(typeof v==='function')return v(...args);return v||STRINGS.en[key]||key;}
+function stuStatusLabel(s){return{Studying:t('status_studying'),'Pending Start':t('status_pending'),'On Leave':t('status_leave'),Graduated:t('status_graduated'),Withdrawn:t('status_withdrawn')}[s]||s;}
+function rmStatusLabel(s){return{occupied:t('rm_status_occupied'),vacant:t('rm_status_vacant'),cleaning:t('rm_status_cleaning'),maintenance:t('rm_status_maintenance')}[s]||s;}
+function rmTileLabel(s){return{occupied:t('rm_tile_occupied'),vacant:t('rm_tile_vacant'),cleaning:t('rm_tile_cleaning'),maintenance:t('rm_tile_repair')}[s]||s;}
+function daysLeft(d){if(!d)return null;return Math.round((new Date(d)-TODAY)/86400000);}
+function fmtDate(d){if(!d)return'—';return new Date(d).toLocaleDateString(lang==='ja'?'ja-JP':'en-GB',{day:'2-digit',month:'short',year:'numeric'});}
+function initials(n){return n.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();}
+function progress(s,e){if(!s||!e)return 0;return Math.min(100,Math.max(0,Math.round((TODAY-new Date(s))/(new Date(e)-new Date(s))*100)));}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2600);}
+
+// Active occupants of a room (excludes optional excludeId)
+function getOccupants(roomNum,excludeId=null){
+  return students.filter(s=>s.id!==excludeId&&s.room===roomNum&&['Studying','On Leave','Pending Start'].includes(s.status));
+}
+
+
+
+// ── Default Data ──
+const DEFAULT_STUDENTS=[];
+const DEFAULT_ROOMS=[];
+
+
+// ══════════════════════════════════════════════════════════════
+// FIREBASE & STATE
+// ══════════════════════════════════════════════════════════════
+let students=[];
+let rooms=[];
+let editStuId=null,editRoomId=null,selectedRoom=null,currentPage='dashboard';
+let stLoaded=false,rmLoaded=false;
+let sortCol=null,sortDir=1; // for student table sorting
+
+function handleCountryChange(){
+  const sel=document.getElementById('sf-country');
+  const other=document.getElementById('sf-country-other');
+  other.style.display=sel.value==='Other'?'block':'none';
+  if(sel.value!=='Other')other.value='';
+}
+
+async function initFirebase(){
+  firebase.initializeApp({
+    apiKey: "AIzaSyD2GwyCRVCek1UQ5GoPgnib331LyrO-jxQ",
+    authDomain: "foreign-student-manager.firebaseapp.com",
+    projectId: "foreign-student-manager",
+    storageBucket: "foreign-student-manager.firebasestorage.app",
+    messagingSenderId: "644078590703",
+    appId: "1:644078590703:web:3a66811fbdfb92a3e3d91a",
+    measurementId: "G-9BPKHDKQ1W"
+  });
+  const db = firebase.firestore();
+
+  try {
+    const sentinelRef = db.collection('_meta').doc('migrated');
+    const sentinel = await sentinelRef.get();
+    if (!sentinel.exists) {
+      const locS = localStorage.getItem('djp_students');
+      const locR = localStorage.getItem('djp_rooms');
+      const stToLoad = locS ? JSON.parse(locS) : DEFAULT_STUDENTS;
+      const rmToLoad = locR ? JSON.parse(locR) : DEFAULT_ROOMS;
+      const promises = [];
+      if(Array.isArray(stToLoad)) stToLoad.forEach(s => { if(s && s.id) promises.push(db.collection("students").doc(s.id).set(s)); });
+      if(Array.isArray(rmToLoad)) rmToLoad.forEach(r => { if(r && r.id) promises.push(db.collection("rooms").doc(r.id).set(r)); });
+      await Promise.all(promises);
+      await sentinelRef.set({ migratedAt: new Date().toISOString() });
+    }
+  } catch(e) {
+    // Migration failed silently — will retry on next load
+  }
+
+  db.collection("students").onSnapshot(snap => {
+    students = [];
+    snap.forEach(doc => students.push(doc.data()));
+    stLoaded=true;
+    if(rmLoaded){ refreshCurrentPage(); refreshNotif(); }
+  });
+  db.collection("rooms").onSnapshot(snap => {
+    rooms = [];
+    snap.forEach(doc => rooms.push(doc.data()));
+    rmLoaded=true;
+    if(stLoaded){ refreshCurrentPage(); refreshNotif(); }
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+// LANGUAGE
+// ══════════════════════════════════════════════════════════════
+function setLang(l){
+  lang=l;T=STRINGS[l];
+  localStorage.setItem('djp_lang',l);
+  document.documentElement.lang=l;
+  document.body.classList.toggle('ja',l==='ja');
+  document.getElementById('btn-en').classList.toggle('active',l==='en');
+  document.getElementById('btn-ja').classList.toggle('active',l==='ja');
+  if(document.getElementById('btn-en-mob')) document.getElementById('btn-en-mob').classList.toggle('active',l==='en');
+  if(document.getElementById('btn-ja-mob')) document.getElementById('btn-ja-mob').classList.toggle('active',l==='ja');
+  applyTranslations();
+  refreshCurrentPage();
+}
+
+function applyTranslations(){
+  document.querySelectorAll('[data-t]').forEach(el=>{
+    const k=el.getAttribute('data-t');
+    if(T[k]!==undefined&&typeof T[k]==='string')el.textContent=T[k];
+  });
+  document.querySelectorAll('[data-t-placeholder]').forEach(el=>{
+    const k=el.getAttribute('data-t-placeholder');
+    if(T[k])el.placeholder=T[k];
+  });
+  const titles={dashboard:t('nav_dashboard'),students:t('nav_students'),lodging:t('nav_lodging'),schedule:t('nav_schedule')};
+  document.getElementById('page-title').textContent=titles[currentPage]||'';
+
+  document.getElementById('sb-sub').textContent=t('sb_sub');
+}
+
+function refreshCurrentPage(){
+  if(currentPage==='dashboard')renderDashboard();
+  else if(currentPage==='students'){populateCountryFilter();renderStudents();}
+  else if(currentPage==='lodging')renderLodging();
+  else if(currentPage==='schedule')renderSchedule();
+}
+
+// ══════════════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════════════
+function showPage(name){
+  currentPage=name;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.querySelectorAll('.bnav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  
+  if(document.getElementById('nav-'+name)) document.getElementById('nav-'+name).classList.add('active');
+  if(document.getElementById('bnav-'+name)) document.getElementById('bnav-'+name).classList.add('active');
+  
+  document.getElementById('page-title').textContent=t('nav_'+name);
+  refreshCurrentPage();
+}
+
+// ══════════════════════════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════════════════════════
+function renderDashboard(){
+  const active=students.filter(s=>s.status==='Studying');
+  const grad=students.filter(s=>s.status==='Graduated');
+  const soon=active.filter(s=>daysLeft(s.end)<=30);
+  const occ=rooms.filter(r=>r.status==='occupied');
+  const vac=rooms.filter(r=>r.status==='vacant');
+  const attn=rooms.filter(r=>r.status==='cleaning'||r.status==='maintenance');
+  // Urgent = students pending move-in (Pending Start) whose assigned room still needs cleaning or maintenance
+  const urgentRoomNums=new Set(attn.map(r=>r.num));
+  const urgent=students.filter(s=>s.status==='Pending Start'&&s.room&&urgentRoomNums.has(s.room));
+  document.getElementById('dash-metrics').innerHTML=`
+    <div class="metric-card"><div class="metric-label">${t('metric_total_students')}</div><div class="metric-value c-blue">${students.length}</div><div class="metric-sub">${grad.length} ${t('metric_graduated')}</div></div>
+    <div class="metric-card"><div class="metric-label">${t('metric_studying')}</div><div class="metric-value c-green">${active.length}</div><div class="metric-sub">${soon.length} ${t('metric_finishing')}</div></div>
+    <div class="metric-card"><div class="metric-label">${t('metric_urgent')}</div><div class="metric-value c-red">${urgent.length}</div><div class="metric-sub">${t('metric_room_not_ready')}</div></div>
+    <div class="metric-card"><div class="metric-label">${t('metric_rooms_occupied')}</div><div class="metric-value">${occ.length}<span style="font-size:16px;color:var(--muted)"> / ${rooms.length}</span></div><div class="metric-sub">${vac.length} ${t('metric_vacant')} · ${attn.length} ${t('metric_attention')}</div></div>
+  `;
+  const tbody=document.querySelector('#dash-table tbody');
+  tbody.innerHTML='';
+  const viewAllBtn=document.getElementById('dash-view-all');
+  if(viewAllBtn) viewAllBtn.textContent=active.length>8?t('dash_view_all',active.length):'';
+  active.slice(0,8).forEach(s=>{
+    const dl=daysLeft(s.end);const cls=dl<=7?'badge-red':dl<=30?'badge-amber':'badge-blue';
+    tbody.innerHTML+=`<tr style="cursor:pointer;" onclick="if(!event.target.closest('button')) openProfile('${s.id}')">
+      <td><div class="name-cell"><span class="name-link">${s.name}</span></div></td>
+      <td>${FLAGS[s.country]||''} ${s.country}</td>
+      <td style="font-size:12px;">${s.course}</td>
+      <td><span class="badge ${cls}">${fmtDate(s.end)}</span></td>
+      <td><span class="badge badge-green">${t('status_studying')}</span></td>
+    </tr>`;
+  });
+  const statusMap={occupied:t('rm_status_occupied'),vacant:t('rm_status_vacant'),cleaning:t('rm_status_cleaning'),maintenance:t('rm_status_maintenance')};
+  const colorMap={occupied:'#1555a0',vacant:'#1a6b38',cleaning:'#b56a00',maintenance:'#b52020'};
+  const counts={};rooms.forEach(r=>{counts[r.status]=(counts[r.status]||0)+1;});
+  document.getElementById('dash-rooms').innerHTML=Object.entries(counts).map(([st,cnt])=>`
+    <div style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+        <span style="font-size:13px;">${statusMap[st]||st}</span>
+        <span style="font-family:'DM Mono',monospace;font-size:18px;font-weight:500;color:${colorMap[st]||'inherit'}">${cnt}</span>
+      </div>
+      <div class="pbar" style="width:100%;"><div class="pbar-fill" style="width:${Math.round(cnt/rooms.length*100)}%;background:${colorMap[st]||'#888'};"></div></div>
+    </div>`).join('');
+}
+
+// ══════════════════════════════════════════════════════════════
+// STUDENTS
+// ══════════════════════════════════════════════════════════════
+function populateCountryFilter(){
+  const sel=document.getElementById('stu-country');const cur=sel.value;
+  const countries=[...new Set(students.map(s=>s.country))].sort();
+  sel.innerHTML=`<option value="">${t('all_countries')}</option>`+countries.map(c=>`<option${c===cur?' selected':''}>${c}</option>`).join('');
+}
+
+function sortStudents(col){
+  if(sortCol===col){sortDir*=-1;}else{sortCol=col;sortDir=1;}
+  document.querySelectorAll('th[onclick]').forEach(th=>{
+    const match=th.getAttribute('onclick').includes(`'${col}'`);
+    th.classList.toggle('sort-active', sortCol===col&&match);
+  });
+  renderStudents();
+}
+
+function renderStudents(){
+  const q=(document.getElementById('stu-search')||{value:''}).value.toLowerCase();
+  const st=(document.getElementById('stu-status')||{value:''}).value;
+  const co=(document.getElementById('stu-country')||{value:''}).value;
+  let list=students.filter(s=>
+    (!q||s.name.toLowerCase().includes(q)||s.id.toLowerCase().includes(q)||s.country.toLowerCase().includes(q))&&
+    (!st||s.status===st)&&(!co||s.country===co)
+  );
+  // Apply sort
+  if(sortCol){
+    list=[...list].sort((a,b)=>{
+      let av=a[sortCol]||'', bv=b[sortCol]||'';
+      if(sortCol==='end'||sortCol==='start'||sortCol==='checkout'){
+        av=av?new Date(av).getTime():Infinity;bv=bv?new Date(bv).getTime():Infinity;
+        return (av-bv)*sortDir;
+      }
+      return av.toString().localeCompare(bv.toString())*sortDir;
+    });
+  }
+  // Update sort indicators
+  ['id','name','country','course','start','end','checkout','room','status'].forEach(c=>{
+    const el=document.getElementById('sort-'+c);
+    if(el)el.textContent=sortCol===c?(sortDir===1?' ↑':' ↓'):'';
+  });
+  // refresh status filter language
+  const stSel=document.getElementById('stu-status');
+  if(stSel){const cur=stSel.value;stSel.innerHTML=`<option value="">${t('all_statuses')}</option><option value="Studying">${t('status_studying')}</option><option value="Pending Start">${t('status_pending')}</option><option value="On Leave">${t('status_leave')}</option><option value="Graduated">${t('status_graduated')}</option><option value="Withdrawn">${t('status_withdrawn')}</option>`;stSel.value=cur;}
+  const tbody=document.getElementById('stu-tbody');if(!tbody)return;
+  tbody.innerHTML='';
+  if(list.length===0){tbody.innerHTML=`<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:28px;">${t('no_students')}</td></tr>`;return;}
+  list.forEach(s=>{
+    const dl=daysLeft(s.end);
+    const dlStr=dl===null?'—':dl<0?`<span class="badge badge-gray">${t('status_graduated')}</span>`:`<span class="badge ${dl<=7?'badge-red':dl<=30?'badge-amber':'badge-navy'}">${dl}${t('days_suffix')}</span>`;
+    const pct=progress(s.start,s.end);const barColor=pct>=90?'#1a6b38':pct>=50?'#1555a0':'#b56a00';
+    const stCls={Studying:'badge-green','Pending Start':'badge-amber','On Leave':'badge-amber',Graduated:'badge-blue',Withdrawn:'badge-gray'}[s.status]||'badge-gray';
+    tbody.innerHTML+=`<tr style="cursor:pointer;" onclick="if(!event.target.closest('button')) openProfile('${s.id}')">
+      <td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);">${s.id}</td>
+      <td><div class="name-cell"><div><div class="name-link">${s.name}</div><div style="font-size:11px;color:var(--muted);">${s.katakana||''}</div></div></div></td>
+      <td>${FLAGS[s.country]||''} ${s.country}<br><span style="font-size:11px;color:var(--muted);">${s.lang||''}</span></td>
+      <td style="font-size:12px;">${s.course}</td>
+      <td style="font-size:12px;color:var(--muted);">${fmtDate(s.start)}</td>
+      <td style="font-size:12px;">${fmtDate(s.end)}</td>
+      <td style="font-size:12px;color:var(--navy);font-weight:500;">${fmtDate(s.checkout||s.end)}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:13px;">${s.room||'—'}</td>
+      <td><span class="badge ${stCls}">${stuStatusLabel(s.status)}</span></td>
+      <td><div class="row-actions">
+        <button class="icon-btn" title="Edit" onclick="openStudentModal('${s.id}')">✏️</button>
+        <button class="icon-btn danger" title="Delete" onclick="confirmDeleteStudent('${s.id}')">🗑️</button>
+      </div></td>
+    </tr>`;
+  });
+}
+
+// ── Student modal ──
+let pendingPhotoBase64=null,pendingPhotoBlob=null;
+
+async function handlePhotoUpload(event){
+  const file=event.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const img=new Image();
+    img.onload=()=>{
+      const MAX=400;
+      const ratio=Math.min(MAX/img.width,MAX/img.height,1);
+      const w=Math.round(img.width*ratio),h=Math.round(img.height*ratio);
+      const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+      canvas.getContext('2d').drawImage(img,0,0,w,h);
+      canvas.toBlob(blob=>{
+        pendingPhotoBlob=blob;
+        pendingPhotoBase64=canvas.toDataURL('image/jpeg',0.85);
+        updatePhotoPreview(pendingPhotoBase64);
+      },'image/jpeg',0.85);
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function updatePhotoPreview(src){
+  const prev=document.getElementById('sf-photo-preview');
+  const rmBtn=document.getElementById('sf-remove-photo');
+  if(src){
+    prev.style.backgroundImage=`url('${src}')`;prev.style.backgroundSize='cover';prev.style.backgroundPosition='center';prev.textContent='';
+    rmBtn.style.display='block';
+  } else {
+    prev.style.backgroundImage='';prev.textContent='📷';rmBtn.style.display='none';
+  }
+}
+
+function removePhoto(){pendingPhotoBase64='';pendingPhotoBlob=null;document.getElementById('sf-photo-input').value='';updatePhotoPreview('');}
+
+function openStudentModal(id){
+  editStuId=id||null;pendingPhotoBase64=null;pendingPhotoBlob=null;
+  document.getElementById('stu-modal-title').textContent=id?t('edit_student_title'):t('add_student_title');
+  const s=id?students.find(s=>s.id===id):null;
+  const nums=students.map(st=>parseInt(st.id.replace('STU-',''))||0);
+  document.getElementById('sf-id').value = s?s.id:'';
+  // photo preview
+  updatePhotoPreview(s&&s.photo?s.photo:'');
+  // Room dropdown — show rooms with space (beds > occupants), or student's current room
+  const roomSel=document.getElementById('sf-room');
+  roomSel.innerHTML=`<option value="">${t('no_room')}</option>`;
+  rooms.filter(r=>r.status!=='maintenance').forEach(r=>{
+    const occ=getOccupants(r.num,id);
+    const isCurrentRoom=s&&r.num===s.room;
+    if(occ.length<r.beds||isCurrentRoom){
+      const opt=document.createElement('option');
+      opt.value=r.num;
+      // If this is student's current room, they already occupy 1 slot — show occ+1 as the true count
+      const displayOcc=isCurrentRoom?occ.length+1:occ.length;
+      opt.textContent=`${lang==='ja'?'部屋':'Room'} ${r.num} (${r.floor} · ${r.building}) — ${t('beds_of',displayOcc,r.beds)}`;
+      if(isCurrentRoom)opt.selected=true;
+      roomSel.appendChild(opt);
+    }
+  });
+  // Status dropdown
+  document.getElementById('sf-status').innerHTML=`<option value="Studying">${t('status_studying')}</option><option value="Pending Start">${t('status_pending')}</option><option value="On Leave">${t('status_leave')}</option><option value="Graduated">${t('status_graduated')}</option><option value="Withdrawn">${t('status_withdrawn')}</option>`;
+  // Fill fields
+  ['name','katakana','lang','emergency','notes'].forEach(f=>document.getElementById('sf-'+f).value=s?s[f]||'':'');
+  ['course'].forEach(f=>document.getElementById('sf-'+f).value=s?s[f]||'':'');
+  // Country: if saved value is not in the fixed list, treat as Other
+  const fixedCountries=['Vietnam','Philippines','Indonesia','Nepal','Myanmar','Bangladesh','India','Thailand','China','Other'];
+  const savedCountry=s?s.country||'':'';
+  const otherInput=document.getElementById('sf-country-other');
+  if(savedCountry&&!fixedCountries.includes(savedCountry)){
+    document.getElementById('sf-country').value='Other';
+    otherInput.style.display='block';otherInput.value=savedCountry;
+  } else {
+    document.getElementById('sf-country').value=savedCountry;
+    otherInput.style.display=savedCountry==='Other'?'block':'none';otherInput.value='';
+  }
+  document.getElementById('sf-status').value=s?s.status:'Studying';
+  ['start','end','checkout'].forEach(f=>document.getElementById('sf-'+f).value=s?s[f]||'':'');
+  document.getElementById('stu-delete-btn').innerHTML=id?`<button class="btn btn-danger btn-sm" onclick="confirmDeleteStudent('${id}')">${t('btn_delete_student')}</button>`:'';
+  // translate modal labels
+  document.querySelectorAll('#stu-modal [data-t]').forEach(el=>{const k=el.getAttribute('data-t');if(T[k]&&typeof T[k]==='string')el.textContent=T[k];});
+  document.getElementById('stu-modal').classList.add('open');
+}
+
+async function saveStudent(){
+  const newId=document.getElementById('sf-id').value.trim();
+  const name=document.getElementById('sf-name').value.trim();
+  const countrySel=document.getElementById('sf-country').value;
+  const country=countrySel==='Other'?document.getElementById('sf-country-other').value.trim():countrySel;
+  const start=document.getElementById('sf-start').value;
+  const end=document.getElementById('sf-end').value;
+  const checkout=document.getElementById('sf-checkout').value;
+  if(!newId||!name||!country||!start){toast(t('toast_fill_required'));return;}
+  if(editStuId!==newId && students.some(s=>s.id===newId)){toast('ID already taken.');return;}
+  // Date validation
+  if(end && end < start){toast(lang==='ja'?'修了予定日は入校日より後にしてください。':'Course end date must be after enrollment date.');return;}
+  if(checkout && end && checkout < end){toast(lang==='ja'?'退室予定日は修了予定日より後にしてください。':'Move-out date must be after course end date.');return;}
+
+  const newRoom=document.getElementById('sf-room').value;
+  const newStatus=document.getElementById('sf-status').value;
+
+  // Determine photo value — upload blob to Storage if a new one was picked
+  let photoVal='';
+  if(editStuId){const old=students.find(s=>s.id===editStuId);photoVal=old?old.photo||'':'';}
+  if(pendingPhotoBase64===''){ photoVal=''; } // explicitly removed
+  else if(pendingPhotoBlob){
+    try{
+      const storageRef=firebase.storage().ref(`student_photos/${newId}_${Date.now()}.jpg`);
+      const snap=await storageRef.put(pendingPhotoBlob,{contentType:'image/jpeg'});
+      photoVal=await snap.ref.getDownloadURL();
+    }catch(e){
+      toast(lang==='ja'?'写真のアップロードに失敗しました。':'Photo upload failed.');return;
+    }
+  }
+
+  const data={id:newId,name,country,start,end:end||'',checkout:checkout||end||'',photo:photoVal,
+    katakana:document.getElementById('sf-katakana').value.trim(),
+    lang:document.getElementById('sf-lang').value.trim(),
+    course:document.getElementById('sf-course').value,
+    status:newStatus,
+    room:newRoom,
+    emergency:document.getElementById('sf-emergency').value.trim(),
+    notes:document.getElementById('sf-notes').value.trim(),
+  };
+  const db = firebase.firestore();
+  const batch = db.batch();
+
+  if(editStuId){
+    const idx=students.findIndex(s=>s.id===editStuId);const old=students[idx];
+    if(editStuId !== newId) batch.delete(db.collection('students').doc(editStuId));
+    batch.set(db.collection('students').doc(newId), {...old,...data});
+
+    // Handle old room: vacate if student is leaving or moving out
+    const leavingRoom = old.room && (old.room !== newRoom || ['Graduated','Withdrawn'].includes(newStatus));
+    if(leavingRoom){
+      const remaining=getOccupants(old.room,editStuId);
+      const oldR=rooms.find(r=>r.num===old.room);
+      if(oldR && remaining.length===0) batch.update(db.collection('rooms').doc(oldR.id), {status:'cleaning'});
+    }
+    // Set new room occupied (only if student is active)
+    if(newRoom && !['Graduated','Withdrawn'].includes(newStatus)){
+      const r=rooms.find(r=>r.num===newRoom);if(r) batch.update(db.collection('rooms').doc(r.id), {status:'occupied'});
+    }
+
+    batch.commit().then(()=>{ toast(t('toast_student_updated')); closeModal('stu-modal'); }).catch(()=>toast('Save failed. Please try again.'));
+  } else {
+    batch.set(db.collection('students').doc(newId), data);
+    if(newRoom && !['Graduated','Withdrawn'].includes(newStatus)){
+      const r=rooms.find(r=>r.num===newRoom);if(r) batch.update(db.collection('rooms').doc(r.id), {status:'occupied'});
+    }
+    batch.commit().then(()=>{ toast(t('toast_student_added')); closeModal('stu-modal'); }).catch(()=>toast('Save failed. Please try again.'));
+  }
+}
+
+function confirmDeleteStudent(id){
+  const s=students.find(s=>s.id===id);
+  document.getElementById('confirm-title').textContent=t('delete_student_title');
+  document.getElementById('confirm-msg').textContent=t('delete_student_msg',s.name);
+  document.getElementById('confirm-ok').textContent=t('btn_delete');
+  document.getElementById('confirm-ok').onclick=()=>{deleteStudent(id);closeModal('confirm-modal');};
+  document.getElementById('confirm-modal').classList.add('open');
+}
+function deleteStudent(id){
+  const s=students.find(s=>s.id===id);
+  const db = firebase.firestore();
+  const batch = db.batch();
+  batch.delete(db.collection('students').doc(id));
+  if(s&&s.room){
+    const remaining=getOccupants(s.room,id);
+    const r=rooms.find(r=>r.num===s.room);
+    if(r&&remaining.length===0&&r.status==='occupied') batch.update(db.collection('rooms').doc(r.id), {status:'cleaning'});
+  }
+  batch.commit().then(()=>{ closeModal('confirm-modal'); toast(t('toast_student_deleted')); }).catch(()=>toast('Delete failed. Please try again.'));
+}
+
+// ── Export CSV ──
+function getFilteredStudents(){
+  const q=(document.getElementById('stu-search')||{value:''}).value.toLowerCase();
+  const st=(document.getElementById('stu-status')||{value:''}).value;
+  const co=(document.getElementById('stu-country')||{value:''}).value;
+  let list=students.filter(s=>
+    (!q||s.name.toLowerCase().includes(q)||s.id.toLowerCase().includes(q)||s.country.toLowerCase().includes(q))&&
+    (!st||s.status===st)&&(!co||s.country===co)
+  );
+  if(sortCol){
+    list=[...list].sort((a,b)=>{
+      let av=a[sortCol]||'', bv=b[sortCol]||'';
+      if(sortCol==='end'||sortCol==='start'||sortCol==='checkout'){
+        av=av?new Date(av).getTime():Infinity;bv=bv?new Date(bv).getTime():Infinity;
+        return (av-bv)*sortDir;
+      }
+      return av.toString().localeCompare(bv.toString())*sortDir;
+    });
+  }
+  return list;
+}
+
+function exportCSV(){
+  const list=getFilteredStudents();
+  const cols=['ID','Name','Country','Language','Course','Status','Enrolled','Ends','Move-out','Room','Emergency','Notes'];
+  const rows=list.map(s=>[s.id,s.name,s.country,s.lang||'',s.course,s.status,s.start,s.end,s.checkout||s.end,s.room||'',s.emergency||'',(s.notes||'').replace(/\n/g,' ')]);
+  const csv=[cols,...rows].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=`students_${new Date().toISOString().split('T')[0]}.csv`;a.click();
+  URL.revokeObjectURL(url);
+  toast(t('csv_exported',list.length));
+}
+
+// ── Print / PDF ──
+function printPDF(){
+  const list=getFilteredStudents();
+  const rows=list.map(s=>{
+    const dl=daysLeft(s.end);
+    const stColor={Studying:'#1a6b38','Pending Start':'#b56a00','On Leave':'#b56a00',Graduated:'#1555a0',Withdrawn:'#888'}[s.status]||'#888';
+    return `<tr>
+      <td style="color:#999;font-size:10px;">${s.id}</td>
+      <td>${s.name}${s.lang?`<br><span style="color:#999;font-size:10px;">${s.lang}</span>`:''}</td>
+      <td>${FLAGS[s.country]||''} ${s.country}</td>
+      <td>${s.course}</td>
+      <td style="color:${stColor};font-weight:600;">${stuStatusLabel(s.status)}</td>
+      <td>${fmtDate(s.start)}</td>
+      <td>${fmtDate(s.end)}</td>
+      <td>${fmtDate(s.checkout||s.end)}</td>
+      <td>${s.room||'—'}</td>
+      <td style="font-size:10px;">${s.emergency||'—'}</td>
+    </tr>`;
+  }).join('');
+  const dateStr=TODAY.toLocaleDateString(lang==='ja'?'ja-JP':'en-GB',{year:'numeric',month:'long',day:'numeric'});
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>教習生管理</title>
+<style>body{font-family:Arial,sans-serif;color:#0f1e35;margin:24px;font-size:12px;}
+h2{font-size:18px;margin-bottom:4px;}
+.meta{color:#6b7a90;font-size:11px;margin-bottom:20px;}
+table{width:100%;border-collapse:collapse;}
+th{background:#f0f4f8;padding:7px 9px;text-align:left;border-bottom:2px solid #dde3ed;font-size:10px;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;}
+td{padding:6px 9px;border-bottom:1px solid #dde3ed;vertical-align:top;}
+tr:last-child td{border-bottom:none;}
+@media print{body{margin:12px;}}</style></head><body>
+<h2>教習生管理 — Student List</h2>
+<div class="meta">${dateStr} · ${list.length} student(s)</div>
+<table><thead><tr>
+<th>ID</th><th>Name</th><th>Country</th><th>Course</th><th>Status</th>
+<th>Enrolled</th><th>Ends</th><th>Move-out</th><th>Room</th><th>Emergency</th>
+</tr></thead><tbody>${rows}</tbody></table>
+<script>window.onload=()=>window.print();<\/script></body></html>`;
+  const w=window.open('','_blank','width=960,height=720');
+  if(w){w.document.write(html);w.document.close();}
+}
+
+// ══════════════════════════════════════════════════════════════
+// PROFILE PANEL
+// ══════════════════════════════════════════════════════════════
+function openProfile(id){
+  const s=students.find(s=>s.id===id);if(!s)return;
+  // Avatar
+  const avEl=document.getElementById('prf-avatar');
+  if(s.photo){avEl.style.backgroundImage=`url('${s.photo}')`;avEl.style.backgroundSize='cover';avEl.style.backgroundPosition='center';avEl.textContent='';}
+  else{avEl.style.backgroundImage='';avEl.textContent=initials(s.name);}
+  document.getElementById('prf-name').textContent=s.name;
+  document.getElementById('prf-subtitle').innerHTML=`${s.katakana?s.katakana+'<br>':''}${FLAGS[s.country]||''} ${s.country}${s.lang?' · '+s.lang:''}`;
+  const stCls={Studying:'badge-green','Pending Start':'badge-amber','On Leave':'badge-amber',Graduated:'badge-blue',Withdrawn:'badge-gray'}[s.status]||'badge-gray';
+  const pct=progress(s.start,s.end);
+  const barColor=pct>=90?'#1a6b38':pct>=50?'#1555a0':'#b56a00';
+  document.getElementById('profile-body').innerHTML=`
+    <div style="margin-bottom:16px;">
+      <span class="badge ${stCls}">${stuStatusLabel(s.status)}</span>
+      <span style="font-size:11px;color:var(--muted);margin-left:8px;font-family:'DM Mono',monospace;">${s.id}</span>
+    </div>
+    <div class="profile-section">
+      <div class="profile-section-label">${t('profile_course_info')}</div>
+      <div class="profile-field"><span class="profile-field-key">${t('col_course')}</span><span class="profile-field-val">${s.course}</span></div>
+      <div class="profile-field"><span class="profile-field-key">${t('profile_enrolled')}</span><span class="profile-field-val">${fmtDate(s.start)}</span></div>
+      <div class="profile-field"><span class="profile-field-key">${t('profile_ends')}</span><span class="profile-field-val">${fmtDate(s.end)}</span></div>
+    </div>
+    <div class="profile-section">
+      <div class="profile-section-label">${t('nav_lodging')}</div>
+      <div class="profile-field"><span class="profile-field-key">${t('profile_room')}</span><span class="profile-field-val">${s.room?(lang==='ja'?'部屋 ':'Room ')+s.room:t('profile_no_room')}</span></div>
+      ${s.room?`<div class="profile-field"><span class="profile-field-key">${t('detail_checkout')}</span><span class="profile-field-val" style="color:var(--navy);font-weight:600;">${fmtDate(s.checkout||s.end)}</span></div>`:''}
+    </div>
+    ${(s.emergency||s.notes)?`
+    <div class="profile-section">
+      <div class="profile-section-label">${t('profile_contact')}</div>
+      ${s.emergency?`<div class="profile-field"><span class="profile-field-key">${t('profile_emergency')}</span><span class="profile-field-val" style="font-size:12px;">${s.emergency}</span></div>`:''}
+      ${s.notes?`<div class="profile-field" style="flex-direction:column;align-items:flex-start;gap:4px;"><span class="profile-field-key">${t('profile_notes')}</span><span style="font-size:13px;line-height:1.55;color:var(--ink);">${s.notes}</span></div>`:''}
+    </div>`:''}
+  `;
+  document.getElementById('profile-footer').innerHTML=`
+    <button class="btn btn-primary" style="flex:1;" onclick="closeProfile();openStudentModal('${id}')">${t('btn_edit_student')}</button>
+    <button class="btn" onclick="closeProfile()">${t('btn_cancel')}</button>
+  `;
+  document.getElementById('profile-panel').classList.add('open');
+  document.getElementById('profile-overlay').classList.add('open');
+}
+function closeProfile(){
+  document.getElementById('profile-panel').classList.remove('open');
+  document.getElementById('profile-overlay').classList.remove('open');
+}
+
+// ══════════════════════════════════════════════════════════════
+// DORMITORY
+// ══════════════════════════════════════════════════════════════
+function populateDormFilters(){
+  const floorSel=document.getElementById('dorm-floor');
+  const buildSel=document.getElementById('dorm-building');
+  const curFloor=floorSel.value,curBuild=buildSel.value;
+  const floors=[...new Set(rooms.map(r=>r.floor))].sort();
+  const builds=[...new Set(rooms.map(r=>r.building).filter(Boolean))].sort();
+  floorSel.innerHTML=`<option value="">${t('all_floors')}</option>`+floors.map(f=>`<option${f===curFloor?' selected':''}>${f}</option>`).join('');
+  buildSel.innerHTML=`<option value="">${t('all_buildings')}</option>`+builds.map(b=>`<option${b===curBuild?' selected':''}>${b}</option>`).join('');
+  // refresh status select
+  const stSel=document.getElementById('dorm-status');if(stSel){const cur=stSel.value;stSel.innerHTML=`<option value="">${t('all_statuses')}</option><option value="occupied">${t('status_occupied')}</option><option value="vacant">${t('status_vacant')}</option><option value="cleaning">${t('status_cleaning')}</option><option value="maintenance">${t('status_maintenance')}</option>`;stSel.value=cur;}
+}
+
+function roomMatchesDormFilter(r){
+  const q=(document.getElementById('dorm-search')||{value:''}).value.toLowerCase();
+  const floor=(document.getElementById('dorm-floor')||{value:''}).value;
+  const build=(document.getElementById('dorm-building')||{value:''}).value;
+  const status=(document.getElementById('dorm-status')||{value:''}).value;
+  const occupants=getOccupants(r.num);
+  const matchQ=!q||r.num.toLowerCase().includes(q)||r.floor.toLowerCase().includes(q)||(r.building||'').toLowerCase().includes(q)||occupants.some(s=>s.name.toLowerCase().includes(q));
+  return matchQ&&(!floor||r.floor===floor)&&(!build||r.building===build)&&(!status||r.status===status);
+}
+
+function renderLodging(){
+  const occ=rooms.filter(r=>r.status==='occupied').length;
+  const vac=rooms.filter(r=>r.status==='vacant').length;
+  const cln=rooms.filter(r=>r.status==='cleaning').length;
+  const mnt=rooms.filter(r=>r.status==='maintenance').length;
+  document.getElementById('dorm-metrics').innerHTML=`
+    <div class="metric-card"><div class="metric-label">${t('metric_total_rooms')}</div><div class="metric-value">${rooms.length}</div></div>
+    <div class="metric-card"><div class="metric-label">${t('metric_occupied')}</div><div class="metric-value c-blue">${occ}</div></div>
+    <div class="metric-card"><div class="metric-label">${t('metric_vacant_ready')}</div><div class="metric-value c-green">${vac}</div></div>
+    <div class="metric-card"><div class="metric-label">${t('metric_need_attention')}</div><div class="metric-value c-amber">${cln+mnt}</div><div class="metric-sub">${cln} ${t('metric_cleaning')} · ${mnt} ${t('metric_maintenance')}</div></div>
+  `;
+  populateDormFilters();
+  // Update legend labels
+  document.querySelectorAll('[data-t]').forEach(el=>{const k=el.getAttribute('data-t');if(T[k]&&typeof T[k]==='string')el.textContent=T[k];});
+  const grid=document.getElementById('room-grid');grid.innerHTML='';
+  [...rooms].sort((a,b)=>a.num.localeCompare(b.num,undefined,{numeric:true})).forEach(r=>{
+    const matches=roomMatchesDormFilter(r);
+    const occupants=getOccupants(r.num);
+    const div=document.createElement('div');
+    div.className=`room-tile ${r.status}${selectedRoom===r.id?' selected':''}${!matches?' dimmed':''}`;
+    div.innerHTML=`<div class="room-num">${r.num}</div><div class="room-status-lbl">${rmTileLabel(r.status)}</div>${r.beds>1||occupants.length>0?`<div class="room-occ-count">${occupants.length}/${r.beds}</div>`:''}`;
+    div.onclick=()=>showRoomDetail(r.id);
+    grid.appendChild(div);
+  });
+  if(selectedRoom&&rooms.find(r=>r.id===selectedRoom))showRoomDetail(selectedRoom);
+  else document.getElementById('room-detail').classList.remove('open');
+}
+
+function showRoomDetail(rid){
+  selectedRoom=rid;
+  document.querySelectorAll('.room-tile').forEach(tile=>{
+    const num=tile.querySelector('.room-num').textContent;
+    const r=rooms.find(r=>r.num===num);tile.classList.toggle('selected',!!(r&&r.id===rid));
+  });
+  const room=rooms.find(r=>r.id===rid);if(!room)return;
+  const occupants=getOccupants(room.num);
+  const panel=document.getElementById('room-detail');panel.classList.add('open');
+  const stBadge={occupied:'badge-blue',vacant:'badge-green',cleaning:'badge-amber',maintenance:'badge-red'}[room.status]||'badge-gray';
+  let html=`<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+    <div style="font-family:'DM Mono',monospace;font-size:22px;font-weight:500;">${lang==='ja'?'部屋':'Room'} ${room.num}</div>
+    <span class="badge ${stBadge}">${rmStatusLabel(room.status)}</span>
+    <span style="font-size:12px;color:var(--muted);">${room.floor} · ${room.beds}${lang==='ja'?'床':'bed(s)'} · ${room.building}</span>
+    <div style="margin-left:auto;display:flex;gap:6px;">
+      <button class="btn btn-sm" onclick="openRoomModal('${rid}')">${t('btn_edit_room')}</button>
+      <button class="btn btn-sm" style="color:#b52020;border-color:#f09595;" onclick="confirmDeleteRoom('${rid}')">${t('btn_remove_room')}</button>
+    </div>
+  </div>`;
+  if(room.address)html+=`<div style="font-size:12px;color:var(--muted);margin-bottom:12px;">📍 ${room.address}</div>`;
+  if(occupants.length>0){
+    html+=`<div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">${t('detail_occupant')} · ${t('beds_of',occupants.length,room.beds)}</div>`;
+    occupants.forEach(occ=>{
+      const cout=occ.checkout||occ.end;
+      const dl=daysLeft(cout);
+      const dlCls=dl<=7?'badge-red':dl<=30?'badge-amber':'badge-navy';
+      html+=`<div class="occupant-card">
+
+        <div class="occupant-info">
+          <div class="occupant-name">${occ.name} ${FLAGS[occ.country]||''}</div>
+          <div class="occupant-meta">${occ.course} · ${fmtDate(cout)} <span class="badge ${dlCls}" style="font-size:10px;">${dl}${t('days_suffix')}</span></div>
+          ${occ.emergency?`<div class="occupant-meta">📞 ${occ.emergency}</div>`:''}
+        </div>
+        <button class="btn btn-sm" onclick="checkOut('${rid}','${occ.id}')">${t('btn_checkout')}</button>
+      </div>`;
+    });
+    if(room.maintenanceNote)html+=`<div style="font-size:12px;color:#b52020;background:var(--blush);border-radius:6px;padding:7px 12px;margin-top:10px;line-height:1.4;">🔧 ${room.maintenanceNote}</div>`;
+  } else {
+    const msg=room.status==='cleaning'?t('room_cleaning_msg'):room.status==='maintenance'?t('room_maintenance_msg'):t('room_vacant_msg');
+    html+=`<div style="font-size:14px;color:var(--muted);margin-bottom:${room.maintenanceNote?'8':'14'}px;">${msg}</div>`;
+    if(room.maintenanceNote)html+=`<div style="font-size:13px;color:#b52020;background:var(--blush);border-radius:8px;padding:10px 14px;margin-bottom:14px;">🔧 ${room.maintenanceNote}</div>`;
+    if(room.notes)html+=`<div style="font-size:12px;color:var(--muted);margin-bottom:14px;">📝 ${room.notes}</div>`;
+  }
+  html+=`<div class="detail-actions">`;
+  if(room.status==='cleaning'||room.status==='maintenance')html+=`<button class="btn btn-sm btn-gold" onclick="setRoomStatus('${rid}','vacant')">${t('btn_mark_clean')}</button>`;
+  if(room.status==='vacant'||occupants.length<room.beds)html+=`<button class="btn btn-sm btn-primary" onclick="assignToRoom('${room.num}')">${t('btn_assign_student')}</button>`;
+  html+=`<button class="btn btn-sm" onclick="openMaintenanceModal('${rid}')">${t('btn_log_maintenance')}</button>`;
+  html+=`<button class="btn btn-sm" onclick="setRoomStatus('${rid}','cleaning')">${t('btn_mark_cleaning')}</button>`;
+  html+=`</div>`;
+  panel.innerHTML=html;
+}
+
+function assignToRoom(roomNum){
+  openStudentModal();
+  // Pre-select the room once the modal's select is populated
+  const sel=document.getElementById('sf-room');
+  if(sel) sel.value=roomNum;
+}
+
+function setRoomStatus(rid,status){
+  const r=rooms.find(r=>r.id===rid);if(!r)return;
+  firebase.firestore().collection('rooms').doc(rid).update({status}).then(() => {
+    toast(t('toast_room_marked',r.num,rmStatusLabel(status)));
+  }).catch(()=>toast('Update failed. Please try again.'));
+}
+
+let maintRoomId=null;
+function openMaintenanceModal(rid){
+  maintRoomId=rid;
+  const r=rooms.find(r=>r.id===rid);
+  document.getElementById('maint-note-input').value=r&&r.maintenanceNote?r.maintenanceNote:'';
+  document.querySelectorAll('#maint-modal [data-t]').forEach(el=>{const k=el.getAttribute('data-t');if(T[k]&&typeof T[k]==='string')el.textContent=T[k];});
+  document.getElementById('maint-modal').classList.add('open');
+}
+function saveMaintenanceNote(){
+  const note=document.getElementById('maint-note-input').value.trim();
+  if(!note){toast(lang==='ja'?'内容を入力してください。':'Please enter a description.');return;}
+  const r=rooms.find(r=>r.id===maintRoomId);if(!r)return;
+  firebase.firestore().collection('rooms').doc(maintRoomId).update({status:'maintenance',maintenanceNote:note}).then(()=>{
+    toast(t('toast_maint_logged',r.num));
+    closeModal('maint-modal');
+  }).catch(()=>toast('Update failed. Please try again.'));
+}
+
+function checkOut(rid,stuId){
+  const r=rooms.find(r=>r.id===rid);if(!r)return;
+  const s=students.find(s=>s.id===stuId);
+  const db = firebase.firestore();
+  const batch = db.batch();
+  if(s) batch.update(db.collection('students').doc(s.id), {status:'Graduated', room:''});
+  const remaining=getOccupants(r.num).filter(x=>x.id!==stuId);
+  if(remaining.length===0) batch.update(db.collection('rooms').doc(r.id), {status:'cleaning'});
+  batch.commit().then(() => {
+    toast(t('toast_checked_out',s?s.name:'',r.num));
+  }).catch(()=>toast('Check-out failed. Please try again.'));
+}
+
+// ── Room modal ──
+function openRoomModal(rid){
+  editRoomId=rid||null;
+  document.getElementById('room-modal-title').textContent=rid?t('edit_room_title'):t('add_room_title');
+  const r=rid?rooms.find(r=>r.id===rid):null;
+  document.getElementById('rf-num').value=r?r.num:'';
+  document.getElementById('rf-floor').value=r?r.floor:'';
+  document.getElementById('rf-capacity').value=r?r.beds:'';
+  document.getElementById('rf-building').value=r?r.building||'':'';
+  document.getElementById('rf-address').value=r?r.address||'':'';
+  document.getElementById('rf-notes').value=r?r.notes||'':'';
+  document.getElementById('rf-num').disabled=!!rid;
+  document.getElementById('rf-status').innerHTML=`<option value="vacant">${t('status_vacant')}</option><option value="occupied">${t('status_occupied')}</option><option value="cleaning">${t('status_cleaning')}</option><option value="maintenance">${t('status_maintenance')}</option>`;
+  document.getElementById('rf-status').value=r?r.status:'vacant';
+  document.getElementById('room-delete-btn').innerHTML=rid?`<button class="btn btn-danger btn-sm" onclick="confirmDeleteRoom('${rid}')">${t('btn_delete_room')}</button>`:'';
+  document.querySelectorAll('#room-modal [data-t]').forEach(el=>{const k=el.getAttribute('data-t');if(T[k]&&typeof T[k]==='string')el.textContent=T[k];});
+  document.getElementById('room-modal').classList.add('open');
+}
+
+function saveRoom(){
+  const num=document.getElementById('rf-num').value.trim();
+  if(!num){toast(t('toast_room_required'));return;}
+  const existing=rooms.find(r=>r.num===num);
+  if(existing&&existing.id!==editRoomId){toast(t('toast_room_exists'));return;}
+  const data={num,floor:document.getElementById('rf-floor').value.trim(),beds:parseInt(document.getElementById('rf-capacity').value)||1,building:document.getElementById('rf-building').value.trim(),status:document.getElementById('rf-status').value,address:document.getElementById('rf-address').value.trim(),notes:document.getElementById('rf-notes').value.trim()};
+  const db = firebase.firestore();
+  if(editRoomId){
+    const idx=rooms.findIndex(r=>r.id===editRoomId);
+    const oldNum=rooms[idx].num;
+    const batch = db.batch();
+    batch.set(db.collection('rooms').doc(editRoomId), {...rooms[idx],...data});
+    if(oldNum!==num){
+      students.forEach(s=>{if(s.room===oldNum) batch.update(db.collection('students').doc(s.id), {room:num});});
+    }
+    batch.commit().then(()=>{ toast(t('toast_room_updated')); closeModal('room-modal'); }).catch(()=>toast('Save failed. Please try again.'));
+  }
+  else{
+    data.id='r'+uid();
+    db.collection('rooms').doc(data.id).set(data).then(()=>{ toast(t('toast_room_added')); closeModal('room-modal'); }).catch(()=>toast('Save failed. Please try again.'));
+  }
+}
+
+function confirmDeleteRoom(rid){
+  const r=rooms.find(r=>r.id===rid);
+  if(students.some(s=>s.room===r.num&&['Studying','On Leave','Pending Start'].includes(s.status))){toast(t('toast_cant_delete_room'));return;}
+  document.getElementById('confirm-title').textContent=t('delete_room_title');
+  document.getElementById('confirm-msg').textContent=t('delete_room_msg',r.num,r.floor);
+  document.getElementById('confirm-ok').textContent=t('btn_delete');
+  document.getElementById('confirm-ok').onclick=()=>{deleteRoom(rid);closeModal('confirm-modal');};
+  document.getElementById('confirm-modal').classList.add('open');
+}
+function deleteRoom(rid){
+  firebase.firestore().collection('rooms').doc(rid).delete().then(()=>{
+    if(selectedRoom===rid)selectedRoom=null;
+    closeModal('room-modal');toast(t('toast_room_deleted'));
+  }).catch(()=>toast('Delete failed. Please try again.'));
+}
+
+// ══════════════════════════════════════════════════════════════
+// SCHEDULE
+// ══════════════════════════════════════════════════════════════
+function renderSchedule(){
+  const upcoming=students.filter(s=>s.status==='Studying'&&s.end).map(s=>({...s,dl:daysLeft(s.end)})).sort((a,b)=>a.dl-b.dl);
+  let html='';
+  upcoming.slice(0,6).forEach(s=>{
+    const cls=s.dl<=7?'urgent':s.dl<=30?'soon':'ok';
+    html+=`<div class="timeline-item">
+      <div class="tl-dot ${cls}"></div>
+      <div><div class="tl-name">${s.name}</div><div class="tl-meta">${s.course} · ${lang==='ja'?'部屋':'Room'} ${s.room||'—'}</div></div>
+      <div class="tl-right"><span class="badge ${s.dl<=7?'badge-red':s.dl<=30?'badge-amber':'badge-green'}">${s.dl!=null?s.dl+t('days_left_suffix'):'—'}</span><div style="font-size:11px;color:var(--muted);margin-top:4px;">${fmtDate(s.end)}</div></div>
+    </div>`;
+  });
+  if(!html)html=`<div style="color:var(--muted);font-size:13px;">${t('sched_no_completions')}</div>`;
+  document.getElementById('sched-completions').innerHTML=html;
+
+  const cleanRooms=rooms.filter(r=>r.status==='cleaning'||r.status==='maintenance');
+  let cleanHtml=cleanRooms.length===0?`<div style="color:var(--muted);font-size:13px;">${t('sched_all_clean')}</div>`:'';
+  cleanRooms.forEach(r=>{
+    cleanHtml+=`<div class="timeline-item">
+      <div class="tl-dot ${r.status==='maintenance'?'urgent':'soon'}"></div>
+      <div><div class="tl-name">${lang==='ja'?'部屋':'Room'} ${r.num}</div><div class="tl-meta">${r.floor} · ${r.building}${r.notes?'<br>'+r.notes:''}${r.maintenanceNote?'<br>🔧 '+r.maintenanceNote:''}</div></div>
+      <div class="tl-right">${r.status==='cleaning'?`<button class="btn btn-sm btn-gold" onclick="setRoomStatus('${r.id}','vacant');renderSchedule();">${t('sched_mark_clean')}</button>`:`<span class="badge badge-red">${t('status_maintenance')}</span>`}</div>
+    </div>`;
+  });
+  document.getElementById('sched-cleaning').innerHTML=cleanHtml;
+
+  const tbody=document.getElementById('sched-tbody');tbody.innerHTML='';
+  const soon30=upcoming.filter(s=>s.dl!=null&&s.dl<=30);
+  soon30.forEach(s=>{
+    const action=s.dl<=7?t('action_urgent'):t('action_soon');
+    tbody.innerHTML+=`<tr style="cursor:pointer;" onclick="if(!event.target.closest('button')) openProfile('${s.id}')">
+      <td><div class="name-cell"><span class="name-link">${s.name}</span></div></td>
+      <td>${FLAGS[s.country]||''} ${s.country}</td>
+      <td style="font-size:12px;">${fmtDate(s.end)}</td>
+      <td>${s.dl!=null?`<span class="badge ${s.dl<=7?'badge-red':'badge-amber'}">${s.dl}${t('days_suffix')}</span>`:'—'}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:13px;">${s.room||'—'}</td>
+      <td style="font-size:12px;color:var(--muted);">${action}</td>
+    </tr>`;
+  });
+  if(!soon30.length)tbody.innerHTML=`<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">${t('sched_no_events')}</td></tr>`;
+  refreshNotif();
+}
+
+function refreshNotif(){
+  const items=[];
+
+  // #1 Urgent: student's move-in is TODAY (Pending Start, start date = today)
+  students.filter(s=>s.status==='Pending Start'&&s.start).forEach(s=>{
+    const dl=daysLeft(s.start);
+    if(dl===0){
+      items.push({type:'urgent',
+        text:s.name,
+        sub:(lang==='ja'?'本日入居予定':'Move-in today')+(s.room?(lang==='ja'?'・部屋 ':'  ·  Room ')+s.room:''),
+        action:()=>openProfile(s.id)});
+    }
+  });
+
+  // #2 Urgent: room not ready before a Pending Start student's move-in (within 7 days)
+  const attnNums=new Set(rooms.filter(r=>r.status==='cleaning'||r.status==='maintenance').map(r=>r.num));
+  students.filter(s=>s.status==='Pending Start'&&s.room&&attnNums.has(s.room)&&s.start).forEach(s=>{
+    const dl=daysLeft(s.start);
+    if(dl===null||dl<0)return; // already passed
+    if(dl===0)return; // already handled above
+    const room=rooms.find(r=>r.num===s.room);
+    const statusLabel=room.status==='maintenance'?(lang==='ja'?'修繕中':'Under maintenance'):(lang==='ja'?'清掃が必要':'Needs cleaning');
+    items.push({type:'urgent',
+      text:(lang==='ja'?'部屋':'Room')+' '+s.room+' — '+statusLabel,
+      sub:(s.name)+' '+(lang==='ja'?`が${dl}日後に入居予定`:`moves in ${dl>1?'in '+dl+' days':'tomorrow'}`),
+      action:()=>{showPage('lodging');setTimeout(()=>showRoomDetail(room.id),50);}});
+  });
+
+  // #3 Warning: student moving out within 3 days
+  students.filter(s=>['Studying','On Leave'].includes(s.status)&&(s.checkout||s.end)).forEach(s=>{
+    const dl=daysLeft(s.checkout||s.end);
+    if(dl!==null&&dl>=0&&dl<=3){
+      items.push({type:'warn',
+        text:s.name,
+        sub:(lang==='ja'?`${dl===0?'本日':''}${dl===1?'明日':''}${dl>1?dl+'日後に':''}退室予定`
+          :(dl===0?'Moving out today':dl===1?'Moving out tomorrow':`Moving out in ${dl} days`)),
+        action:()=>openProfile(s.id)});
+    }
+  });
+
+  // Update bell dot
+  const dot=document.getElementById('notif-bell-dot');
+  if(dot) dot.classList.toggle('show',items.length>0);
+
+  // Render dropdown
+  const head=document.getElementById('notif-drop-head');
+  if(head) head.textContent=lang==='ja'?`通知 (${items.length})`:`Notifications (${items.length})`;
+  const list=document.getElementById('notif-list');
+  if(!list) return;
+  if(items.length===0){
+    list.innerHTML=`<div class="notif-empty">${lang==='ja'?'通知はありません ✓':'All clear — no alerts ✓'}</div>`;
+  } else {
+    list.innerHTML=items.map((item,i)=>`
+      <div class="notif-item" onclick="closeNotifDropdown();notifActions[${i}]()">
+        <div class="notif-dot ${item.type}"></div>
+        <div>
+          <div class="notif-item-text">${item.text}</div>
+          <div class="notif-item-sub">${item.sub}</div>
+        </div>
+      </div>`).join('');
+    window.notifActions=items.map(i=>i.action);
+  }
+}
+
+function toggleNotifDropdown(e){
+  e.stopPropagation();
+  document.getElementById('notif-dropdown').classList.toggle('open');
+}
+function closeNotifDropdown(){
+  document.getElementById('notif-dropdown').classList.remove('open');
+}
+document.addEventListener('click',e=>{
+  const wrap=document.getElementById('notif-bell-wrap');
+  if(wrap&&!wrap.contains(e.target)) closeNotifDropdown();
+});
+
+// ── Modal util ──
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+function closeModalOutside(e,id){if(e.target===document.getElementById(id))closeModal(id);}
+
+function fabAction(){
+  if(currentPage==='lodging') openRoomModal();
+  else openStudentModal();
+}
+
+// ── Init ──
+setLang(lang);
+initFirebase();
+</script>
+</body>
+</html>
